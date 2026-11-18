@@ -5,7 +5,7 @@ with a chat tutor, and carries a classroom experiment layer. Its pedagogy is dec
 **policies**, so the theory in force can be assigned, randomized or switched mid-exercise, and every behavioural
 parameter of a policy has a tested effect.
 
-It continues the idea of PSQLTutor4PedRAG (D. Kengne): the policy as a named object tied to a theory; teacher bounds
+It continues the idea of the PSQLTutor4PedRAG prototype: the policy as a named object tied to a theory; teacher bounds
 over the policy ("the policy says what to say, the bounds say when and how much"); activation rules for theory
 switching under a safety envelope; permuted-block randomization; analysis rebuilt from an append-only log. The
 tutoring core is new.
