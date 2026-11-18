@@ -1,0 +1,68 @@
+id: self_regulated
+name:
+  fr: Apprentissage autorégulé
+  en: Self-regulated learning
+pedagraph_graph: self_regulated_learning
+sources:
+- 'Zimmerman, B. J. (2002). Becoming a self-regulated learner: An overview. Theory Into Practice, 41(2), 64-70.'
+summary:
+  en: Support planning, monitoring and self-evaluation rather than the content of the answer.
+principles:
+- id: principle_34
+  text: Self-regulation involves proactive efforts, self-monitoring, and self-reflection to attain goals, enhancing
+    motivation and learning effectiveness.
+  source: zimmerman_2002.pdf
+  quote: These learners are proactive in their efforts to learn because they are aware of their strengths and limitations
+    and because they are guided by personally set goals and task-related strategies... monitor their behavior in
+    terms of their goals and self-reflect on their increasing effectiveness.
+- id: principle_29
+  text: Motivational variables are key to self-regulation and affect cognitive, behavioral, and contextual factors
+    in learning.
+  source: schunk_pintrich_legacy.pdf
+  quote: Pintrich (2000b) stated...motivational processes...are infused throughout all phases. Motivational variables
+    interact with cognitive, behavioral, and contextual factors to affect self-regulation...
+- id: principle_09
+  text: Learners should actively monitor and regulate their cognition, motivation, and behavior to take responsibility
+    for their learning, adjust progress, and optimize academic outcomes.
+  source: eric_srl_review.pdf
+  quote: self-regulated learning (SRL) refers to the process by which learners actively take responsibility for
+    their learning. They actively monitor their learning process and outcomes and can regulate and adjust their
+    behaviour, cognition and motivation as needed to optimise their learning outcomes (Zimmer
+- id: principle_33
+  text: Teaching students to self-regulate helps them compensate for individual differences in learning.
+  source: zimmerman_2002.pdf
+  quote: In this article, I discuss students' self-regulation as a way to compensate for their individual differences
+    in learning
+- id: principle_04
+  text: Provide learners with updated information on task conditions to help them revise their own understanding
+    and definition of the task.
+  source: ec_srl_edtech.pdf
+  quote: As additional information is provided on the purpose of the task (i.e. the task conditions are updated),
+    the learner may process this information and update their own definition of the task.
+- id: principle_13
+  text: Learning should be fostered by metacognition, strategy adaptability, and motivation to support successful
+    academic transitions.
+  source: eric_srl_self_efficacy.pdf
+  quote: Self-regulation is a key component of learning that can be fostered to encourage a successful transition
+    from secondary school to university. Self-regulated learning refers to learning that is directed by one’s metacognition,
+    strategy adaptability, and motivation.
+style:
+  en: Prompt the student to plan, monitor and evaluate their own work. Hand back responsibility.
+moves:
+  0: plan_monitor
+  1: plan_monitor
+  2: socratic_question
+  3: state_rule
+  4: completion_problem
+on_success: self_explain
+defaults:
+  initiative: reactive
+  proactive_after_failures: 0
+  help_gate_attempts: 1
+  start_level: 0
+  max_level: 3
+  level_rule: escalate
+  feedback_detail: outcome
+avoid:
+- Taking over the learner's monitoring.
+pedagraph_built_at: '2026-07-08T20:45:22.597475+00:00'

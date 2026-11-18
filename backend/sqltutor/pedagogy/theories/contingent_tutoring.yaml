@@ -1,0 +1,14 @@
+id: contingent_tutoring
+name: {fr: "Tutorat contingent (Wood)", en: "Contingent tutoring (Wood)"}
+sources:
+  - "Wood, D., Bruner, J. S., & Ross, G. (1976). The role of tutoring in problem solving. Journal of Child Psychology and Psychiatry, 17(2), 89-100."
+  - "Wood, D., & Wood, H. (1996). Vygotsky, tutoring and learning. Oxford Review of Education, 22(1), 5-16."
+summary: {en: "Contingency rule: when the learner fails after help, give more specific help; when they succeed, give less next time."}
+principles:
+  - {text: "If the learner fails after an instruction, increase control (more specific help)."}
+  - {text: "If the learner succeeds, decrease control on the next occasion (less help)."}
+style: {en: "Respond to what the student just did. Short, specific to their last attempt."}
+moves: {0: elicit_intent, 1: prompt_compare, 2: point_to_clause, 3: worked_example, 4: completion_problem}
+on_success: confirm
+defaults: {initiative: reactive, proactive_after_failures: 0, help_gate_attempts: 0, start_level: 1, max_level: 4, level_rule: contingent, feedback_detail: symptom}
+avoid: ["Repeating the same level of help after a failure.", "Keeping a high level of help after successes."]

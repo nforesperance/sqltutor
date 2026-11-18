@@ -1,0 +1,38 @@
+# Experiments. All allocations use persisted permuted blocks (reproducible from
+# the experiment id, stratum and block number) and are logged as events.
+#
+# between_subjects: each learner is allocated one arm for the scoped units/KCs.
+# micro_randomized: at each eligible decision point the arm is randomized; both
+#   arms deliver a tutor turn, so the contrast is the policy, not help-vs-no-help.
+
+- id: S1-switch
+  kind: micro_randomized
+  active: false
+  description: "At the 2nd consecutive failure: keep the current policy or switch to guidance."
+  trigger: {fact: consecutive_failures, op: "=", value: 2}
+  arms:
+    - {id: stay, policy: null}
+    - {id: switch, policy: guided}
+  window_submissions: 2
+  limits: {per_learner: 4, per_kc: 2, per_exercise: 1}
+  strata: [kc, policy]
+  block_size: 4
+
+- id: C1-info-vs-policy
+  kind: between_subjects
+  active: false
+  description: "Learner state given to the LLM as information vs. a policy over the tracer decides the help level."
+  scope: {units: [U1, U2, U3, U4]}
+  arms:
+    - {id: information, policy: state_as_information}
+    - {id: policy, policy: adaptive_policy}
+  block_size: 4
+
+- id: forms
+  kind: form_order
+  active: true
+  description: "Counterbalance pre/post assessment forms."
+  arms:
+    - {id: AB, pre: A, post: B}
+    - {id: BA, pre: B, post: A}
+  block_size: 4

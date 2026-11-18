@@ -1,0 +1,16 @@
+id: cognitive_load
+name: {fr: "Charge cognitive (guidage)", en: "Cognitive load (guidance)"}
+sources:
+  - "Sweller, J. (1988). Cognitive load during problem solving. Cognitive Science, 12(2), 257-285."
+  - "Kirschner, P. A., Sweller, J., & Clark, R. E. (2006). Why minimal guidance during instruction does not work. Educational Psychologist, 41(2), 75-86."
+  - "Renkl, A. (2014). Toward an instructionally oriented theory of example-based learning. Cognitive Science, 38(1), 1-37."
+summary: {en: "Novices learn best from explicit guidance and worked examples; unguided search overloads working memory."}
+principles:
+  - {text: "Provide worked examples before or instead of unguided problem solving for novices."}
+  - {text: "Reduce extraneous load: point to what matters, one step at a time."}
+  - {text: "Completion problems bridge worked examples and independent solving."}
+style: {en: "Be clear and explicit. Short sentences. Guide step by step; prefer showing an example on other tables to asking open questions."}
+moves: {0: plan_monitor, 1: prompt_compare, 2: point_to_clause, 3: worked_example, 4: completion_problem}
+on_success: confirm
+defaults: {initiative: proactive, proactive_after_failures: 1, help_gate_attempts: 0, start_level: 2, max_level: 4, level_rule: escalate, feedback_detail: diagnosis}
+avoid: ["Leaving a struggling novice without guidance.", "Long open-ended questions."]

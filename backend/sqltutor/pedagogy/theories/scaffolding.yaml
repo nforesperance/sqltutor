@@ -1,0 +1,76 @@
+id: scaffolding
+name:
+  fr: Étayage
+  en: Scaffolding
+pedagraph_graph: scaffolding_clean
+sources:
+- Wood, D., Bruner, J. S., & Ross, G. (1976). The role of tutoring in problem solving. Journal of Child Psychology
+  and Psychiatry, 17(2), 89-100.
+- van de Pol, J., Volman, M., & Beishuizen, J. (2010). Scaffolding in teacher-student interaction. Educational Psychology
+  Review, 22(3), 271-296.
+summary:
+  en: Temporary, contingent support that fades as competence grows.
+principles:
+- id: principle_17
+  text: Contingent tutoring aligns with scaffolding by dynamically adjusting assistance, facilitating successive
+    approximations toward the target skill by reducing tutor support as learner competence grows.
+  source: eric_scaffolding_visible.pdf
+  quote: facilitating successive approximations to the target skill is ... the contingency at the heart of scaffolding.
+    Successive approximations must imply a reduction in tutor support.
+- id: principle_13
+  text: Scaffolding begins by luring the child into recognizable solutions, then tutor interprets discrepancies,
+    and finally confirms until learner operates independently.
+  source: eric_scaffolding_visible.pdf
+  quote: '"Well executed scaffolding begins by luring the child into actions that produce recognizable-for-him solutions.
+    Once that is achieved, the tutor can interpret discrepancies to the child. Finally, the tutor stands in a confirmatory
+    role until the tutee is checked out to fly on his own."'
+- id: principle_06
+  text: Scaffolding is expert support that enables learners to accomplish tasks or achieve goals beyond their current
+    unaided abilities, serving as an effective instructional strategy.
+  source: eric_scaffolding_meta.pdf
+  quote: Since Wood et al. (1976) first defined scaffolding as support from experts enabling learners to accomplish
+    what is beyond their current ability, scaffolding has been widely implemented as an effective instructional
+    strategy (Balland, 2017; Kim & Hannafin, 2011).
+- id: principle_15
+  text: Tutor guidance and collaboration should be closely calibrated to the current needs of the student, no more
+    or less.
+  source: eric_scaffolding_visible.pdf
+  quote: The overarching premise is that tutor guidance and collaboration should be closely calibrated to the current
+    needs of the student, no more or less.
+- id: principle_30
+  text: Language can be used to enable learners to provide mutual intellectual support, helping them develop a shared
+    perspective and understand implicit logic in problem solving.
+  source: eric_scaffolding_zpd.pdf
+  quote: Language may be considered to function as a ‘scaffolding’ tool when for example, Maria shares her understanding
+    of the sequence... Step by step, their conversation led them to develop a shared perspective on the problem,
+    to understand the logic implicit in this matrix and so to choose the correct op
+- id: principle_46
+  text: Scaffolds should provide consistent support without being rigid or stifling, allowing learner participation
+    and eventual flexibility.
+  source: nysed_zpd_scaffolding.pdf
+  quote: Scaffolding structures must maintain a careful balance of providing support to the learner without being
+    so rigid or limited as to stifle the learner. They are simultaneously constant and flexible.
+style:
+  en: Support just enough for the student's current level, and fade support as their mastery grows.
+moves:
+  0: elicit_intent
+  1: prompt_compare
+  2: point_to_clause
+  3: worked_example
+  4: completion_problem
+on_success: confirm
+defaults:
+  initiative: reactive
+  proactive_after_failures: 0
+  help_gate_attempts: 0
+  start_level: 1
+  max_level: 4
+  level_rule: mastery
+  mastery_cuts:
+  - 0.35
+  - 0.55
+  - 0.75
+  feedback_detail: symptom
+avoid:
+- The same fixed level of support for every learner.
+pedagraph_built_at: '2026-07-11T02:56:38.953763+00:00'

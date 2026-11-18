@@ -1,0 +1,94 @@
+# Two parallel forms on a dataset never used in practice. Item k of form A and
+# item k of form B target the same KCs. Pre/post order is counterbalanced
+# (A->B or B->A) by block randomization, so form difficulty is not confounded
+# with learning gain.
+- id: A
+  dataset: bibliotheque
+  items:
+    - id: A-1
+      kcs: [where, order]
+      ordered: true
+      prompt:
+        fr: "Donnez le titre des livres de genre 'roman' publiés avant 1900, par année de publication."
+        en: "List the titles of the books of genre 'roman' published before 1900, by publication year."
+      solution: "SELECT titre FROM livre WHERE genre = 'roman' AND annee < 1900 ORDER BY annee"
+    - id: A-2
+      kcs: [distinct, order]
+      ordered: true
+      prompt:
+        fr: "Donnez, sans répétition, les auteurs des livres de genre 'roman', par ordre alphabétique."
+        en: "List, without repetition, the authors of the books of genre 'roman', in alphabetical order."
+      solution: "SELECT DISTINCT auteur FROM livre WHERE genre = 'roman' ORDER BY auteur"
+    - id: A-3
+      kcs: [group_by, nulls, order]
+      ordered: true
+      prompt:
+        fr: "Pour chaque genre, donnez le nombre de livres, par genre. Les livres sans genre forment un groupe à part, affiché en dernier."
+        en: "For each genre, give the number of books, by genre. Books without a genre form a separate group, shown last."
+      solution: "SELECT genre, COUNT(*) FROM livre GROUP BY genre ORDER BY genre"
+    - id: A-4
+      kcs: [having, group_by, order]
+      ordered: true
+      prompt:
+        fr: "Donnez l'identifiant des membres ayant fait au moins 3 emprunts, avec ce nombre, par identifiant."
+        en: "List the ids of the members with at least 3 loans, with that number, by id."
+      solution: "SELECT membre_id, COUNT(*) FROM emprunt GROUP BY membre_id HAVING COUNT(*) >= 3 ORDER BY membre_id"
+    - id: A-5
+      kcs: [inner_join, nulls, order]
+      ordered: true
+      prompt:
+        fr: "Pour chaque emprunt non retourné (date de retour absente), donnez le titre du livre et le nom du membre, par titre."
+        en: "For each loan not yet returned (missing return date), give the book title and the member's name, by title."
+      solution: "SELECT l.titre, m.nom FROM emprunt e JOIN livre l ON l.id = e.livre_id JOIN membre m ON m.id = e.membre_id WHERE e.date_retour IS NULL ORDER BY l.titre"
+    - id: A-6
+      kcs: [outer_join, group_by, order]
+      ordered: true
+      prompt:
+        fr: "Pour chaque membre, donnez son nom et son nombre d'emprunts ; les membres sans emprunt apparaissent avec 0. Triez par nom."
+        en: "For each member, give their name and number of loans; members without loans appear with 0. Sort by name."
+      solution: "SELECT m.nom, COUNT(e.id) FROM membre m LEFT JOIN emprunt e ON e.membre_id = m.id GROUP BY m.nom ORDER BY m.nom"
+- id: B
+  dataset: bibliotheque
+  items:
+    - id: B-1
+      kcs: [where, order]
+      ordered: true
+      prompt:
+        fr: "Donnez le titre des livres publiés en 1940 ou après, par ordre alphabétique de titre."
+        en: "List the titles of the books published in 1940 or later, in alphabetical order of title."
+      solution: "SELECT titre FROM livre WHERE annee >= 1940 ORDER BY titre"
+    - id: B-2
+      kcs: [distinct, order]
+      ordered: true
+      prompt:
+        fr: "Donnez, sans répétition, les villes des membres, par ordre alphabétique. Ignorez les membres dont la ville n'est pas renseignée."
+        en: "List, without repetition, the members' cities, in alphabetical order. Ignore members whose city is missing."
+      solution: "SELECT DISTINCT ville FROM membre WHERE ville IS NOT NULL ORDER BY ville"
+    - id: B-3
+      kcs: [group_by, order]
+      ordered: true
+      prompt:
+        fr: "Pour chaque auteur, donnez le nombre de livres, par auteur."
+        en: "For each author, give the number of books, by author."
+      solution: "SELECT auteur, COUNT(*) FROM livre GROUP BY auteur ORDER BY auteur"
+    - id: B-4
+      kcs: [having, group_by, order]
+      ordered: true
+      prompt:
+        fr: "Donnez l'identifiant des livres empruntés au moins 2 fois, avec ce nombre, par identifiant."
+        en: "List the ids of the books borrowed at least twice, with that number, by id."
+      solution: "SELECT livre_id, COUNT(*) FROM emprunt GROUP BY livre_id HAVING COUNT(*) >= 2 ORDER BY livre_id"
+    - id: B-5
+      kcs: [inner_join, where, order]
+      ordered: true
+      prompt:
+        fr: "Donnez le nom du membre et la date d'emprunt de chaque emprunt du livre 'Les Miserables', par date."
+        en: "List the member's name and the loan date of each loan of the book 'Les Miserables', by date."
+      solution: "SELECT m.nom, e.date_emprunt FROM emprunt e JOIN membre m ON m.id = e.membre_id JOIN livre l ON l.id = e.livre_id WHERE l.titre = 'Les Miserables' ORDER BY e.date_emprunt"
+    - id: B-6
+      kcs: [outer_join, group_by, order]
+      ordered: true
+      prompt:
+        fr: "Pour chaque livre, donnez son titre et son nombre d'emprunts ; les livres jamais empruntés apparaissent avec 0. Triez par titre."
+        en: "For each book, give its title and number of loans; books never borrowed appear with 0. Sort by title."
+      solution: "SELECT l.titre, COUNT(e.id) FROM livre l LEFT JOIN emprunt e ON e.livre_id = l.id GROUP BY l.titre ORDER BY l.titre"

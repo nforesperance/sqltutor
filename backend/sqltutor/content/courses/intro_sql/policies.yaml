@@ -1,0 +1,68 @@
+# Named policies assigned to learners. A policy = a theory + parameter overrides.
+# `extends` inherits a policy; `combine` applies other policies in order (later wins);
+# own `theory`/`params` are applied last. Unpublished policies are hidden from teachers.
+
+- id: base
+  name: {fr: "Fond commun", en: "Common base"}
+  theory: scaffolding
+  params: {level_rule: escalate, start_level: 1, max_level: 4}
+  published: false
+
+- id: guided
+  name: {fr: "Guidage proactif", en: "Proactive guidance"}
+  theory: cognitive_load
+
+- id: minimal
+  name: {fr: "Aide minimale", en: "Minimal help"}
+  theory: productive_failure
+
+- id: constraint
+  name: {fr: "Retour par contrainte violée", en: "Violated-constraint feedback"}
+  theory: constraint_based
+
+- id: contingent
+  name: {fr: "Étayage contingent", en: "Contingent scaffolding"}
+  theory: contingent_tutoring
+
+- id: guided_then_fading
+  name: {fr: "Guidage puis retrait", en: "Guidance then fading"}
+  combine: [guided]
+  # Real fading: the help level follows the learner's mastery, so support
+  # withdraws as the tracer's estimate rises (it was a relabelled copy before).
+  params: {level_rule: mastery, mastery_cuts: [0.35, 0.55, 0.75], initiative: proactive, proactive_after_failures: 2}
+
+- id: socratic
+  name: {fr: "Questionnement socratique", en: "Socratic questioning"}
+  theory: socratic
+
+- id: scaffolding
+  name: {fr: "Étayage adaptatif", en: "Adaptive scaffolding"}
+  theory: scaffolding
+
+- id: direct
+  name: {fr: "Enseignement explicite", en: "Direct instruction"}
+  theory: direct_instruction
+
+- id: apprenticeship
+  name: {fr: "Apprentissage cognitif", en: "Cognitive apprenticeship"}
+  theory: cognitive_apprenticeship
+
+- id: srl
+  name: {fr: "Autorégulation", en: "Self-regulation"}
+  theory: self_regulated
+
+- id: constructivist
+  name: {fr: "Constructiviste", en: "Constructivist"}
+  theory: constructivism
+
+# Research arms for the information-vs-policy contrast (paper C on real learners)
+- id: adaptive_policy
+  name: {fr: "Politique sur le modèle de l'apprenant", en: "Policy over the learner model"}
+  theory: scaffolding
+  params: {level_rule: mastery, mastery_cuts: [0.35, 0.55, 0.75], decision_mode: policy}
+  published: false
+- id: state_as_information
+  name: {fr: "État fourni comme information", en: "State given as information"}
+  theory: scaffolding
+  params: {decision_mode: information}
+  published: false

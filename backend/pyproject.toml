@@ -1,0 +1,34 @@
+[project]
+name = "sqltutor"
+version = "0.1.0"
+description = "SQL tutor with theory-driven, auditable help policies and a classroom experiment layer"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "sqlalchemy>=2.0",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "sqlglot>=25",
+  "oracledb>=2.0",
+  "pyyaml>=6",
+  "openai>=1.40",
+  "psycopg[binary]>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["sqltutor*"]
+
+[tool.setuptools.package-data]
+"sqltutor" = ["content/**/*.yaml", "pedagogy/theories/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

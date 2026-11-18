@@ -1,0 +1,62 @@
+# docker compose up -d                      app + Postgres, Oracle emulated on SQLite
+# docker compose --profile oracle up -d     also start Oracle Database Free (23ai)
+#
+# Settings come from .env (copy .env.example).
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sqltutor
+      POSTGRES_USER: sqltutor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sqltutor -d sqltutor"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${SQLTUTOR_PORT:-8000}:8000"
+    environment:
+      SQLTUTOR_DATABASE_URL: postgresql+psycopg://sqltutor:${POSTGRES_PASSWORD}@db:5432/sqltutor
+      SQLTUTOR_TEACHER_PASSWORD: ${SQLTUTOR_TEACHER_PASSWORD:?set SQLTUTOR_TEACHER_PASSWORD in .env}
+      SQLTUTOR_OPEN_ENROLLMENT: ${SQLTUTOR_OPEN_ENROLLMENT:-true}
+      SQLTUTOR_ENGINE: ${SQLTUTOR_ENGINE:-sqlite}
+      SQLTUTOR_ORACLE_DSN: ${SQLTUTOR_ORACLE_DSN:-}
+      SQLTUTOR_ORACLE_USER: ${SQLTUTOR_ORACLE_USER:-}
+      SQLTUTOR_ORACLE_PASSWORD: ${SQLTUTOR_ORACLE_PASSWORD:-}
+      SQLTUTOR_ALLOW_LEARNER_ORACLE: ${SQLTUTOR_ALLOW_LEARNER_ORACLE:-true}
+      SQLTUTOR_LLM_PROVIDER: ${SQLTUTOR_LLM_PROVIDER:-none}
+      SQLTUTOR_LLM_BASE_URL: ${SQLTUTOR_LLM_BASE_URL:-}
+      SQLTUTOR_LLM_API_KEY: ${SQLTUTOR_LLM_API_KEY:-}
+      SQLTUTOR_LLM_MODEL: ${SQLTUTOR_LLM_MODEL:-gpt-4.1-mini}
+
+  oracle:
+    profiles: ["oracle"]
+    image: gvenzl/oracle-free:23-slim-faststart
+    restart: unless-stopped
+    ports:
+      - "${ORACLE_PORT:-1521}:1521"
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_SYS_PASSWORD:-change-me-sys}
+      APP_USER: ${ORACLE_APP_USER:-sqltutor}
+      APP_USER_PASSWORD: ${ORACLE_APP_PASSWORD:-change-me-app}
+    volumes:
+      - oradata:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      retries: 30
+
+volumes:
+  pgdata:
+  oradata:

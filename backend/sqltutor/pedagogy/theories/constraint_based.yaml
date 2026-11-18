@@ -1,0 +1,14 @@
+id: constraint_based
+name: {fr: "Modélisation par contraintes", en: "Constraint-based modelling"}
+sources:
+  - "Ohlsson, S. (1996). Learning from performance errors. Psychological Review, 103(2), 241-262."
+  - "Mitrovic, A. (2003). An intelligent SQL tutor on the web. International Journal of Artificial Intelligence in Education, 13, 173-197."
+summary: {en: "Feedback names the violated domain constraint; learners learn by correcting constraint violations."}
+principles:
+  - {text: "Feedback states which constraint of the domain the solution violates."}
+  - {text: "Feedback escalates from the constraint's name to its full statement, never to the corrected solution."}
+style: {en: "Name the violated rule precisely and neutrally. Do not ask open questions; state the constraint and let the student apply it."}
+moves: {0: plan_monitor, 1: prompt_compare, 2: point_to_clause, 3: state_rule, 4: completion_problem}
+on_success: confirm
+defaults: {initiative: reactive, proactive_after_failures: 0, help_gate_attempts: 0, start_level: 2, max_level: 3, level_rule: escalate, feedback_detail: diagnosis}
+avoid: ["Giving the corrected query.", "Vague feedback that does not name the rule."]

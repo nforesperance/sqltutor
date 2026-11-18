@@ -1,0 +1,72 @@
+id: cognitive_apprenticeship
+name:
+  fr: Apprentissage cognitif
+  en: Cognitive apprenticeship
+pedagraph_graph: cognitive_apprenticeship
+sources:
+- Collins, A., Brown, J. S., & Newman, S. E. (1989). Cognitive apprenticeship. In L. B. Resnick (Ed.), Knowing,
+  learning, and instruction (pp. 453-494). Erlbaum.
+summary:
+  en: 'Make expert thinking visible: modelling, coaching, scaffolding, articulation, reflection.'
+principles:
+- id: principle_01
+  text: Cognitive apprenticeship involves making the teacher's and student's thinking processes visible, allowing
+    learners to observe, enact, and practice these often tacit cognitive and metacognitive activities.
+  source: collins_brown_holum.pdf
+  quote: In apprenticeship, the processes of the activity are visible. In schooling, the processes of thinking are
+    often invisible to both the students and the teacher. Cognitive apprenticeship is a model of instruction that
+    works to make thinking visible.
+- id: principle_18
+  text: Bring the thinking to the surface and make it visible, whether in reading, writing, or problem solving,
+    to recover apprenticeship benefits for cognitive skill development.
+  source: eric_ca_philosophy.pdf
+  quote: In cognitive apprenticeship, one needs to deliberately bring the thinking to the surface, to make it visible,
+    whether it’s in reading, writing and/or problem solving.
+- id: principle_27
+  text: Teach students that doing mathematics involves reasoning about and managing problems using heuristics, control
+    strategies, and beliefs, not just applying procedures.
+  source: eric_ed284181_cognitive_apprenticeship.pdf
+  quote: Schoenfeld found that it was critical to teach control strategies and productive beliefs, as well as heuristics.
+- id: principle_08
+  text: Situated learning involves engaging students in tasks and problem-solving activities within environments
+    that reflect diverse real-world uses of their knowledge, promoting deeper understanding, active use, transfer,
+    and abstraction of learning.
+  source: collins_brown_holum.pdf
+  quote: Situated learning serves several different purposes. First, students come to understand the purposes or
+    uses of the knowledge they are learning. Second, they learn by actively using knowledge rather than passively
+    receiving it. Third, they learn the different conditions under which their knowledge c
+- id: principle_10
+  text: Cognitive apprenticeship immerses students in authentic classroom activities rooted in disciplinary practices,
+    supporting learning through coaching, collaborative interaction, and making thinking visible.
+  source: eric_ca_k8_writing.pdf
+  quote: Cognitive apprenticeship is about teaching and learning through these authentic tasks and how teachers
+    can support learning interactively ... teachers using cognitive apprenticeship intentionally make thinking visible
+    to the learner ... Students are challenged with tasks slightly more difficult than
+- id: principle_26
+  text: Students internalize sophisticated cognitive strategies through guided support and reflective comparison
+    with expert models.
+  source: eric_ed284181_cognitive_apprenticeship.pdf
+  quote: their methods help students build a new conception of what the writing process is... by explicitly modelling
+    and scaffolding expert processes... Most children found the view of writing implicit in this analysis to be
+    an entirely new view of the writing process...
+style:
+  en: Make the expert's reasoning visible, then hand the work back to the student and ask them to articulate their
+    own reasoning.
+moves:
+  0: plan_monitor
+  1: prompt_compare
+  2: model_thinking
+  3: worked_example
+  4: completion_problem
+on_success: self_explain
+defaults:
+  initiative: reactive
+  proactive_after_failures: 0
+  help_gate_attempts: 0
+  start_level: 1
+  max_level: 4
+  level_rule: escalate
+  feedback_detail: symptom
+avoid:
+- Doing the task for the learner.
+pedagraph_built_at: '2026-07-08T20:59:49.563707+00:00'

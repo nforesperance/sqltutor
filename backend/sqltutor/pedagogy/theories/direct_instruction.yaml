@@ -1,0 +1,67 @@
+id: direct_instruction
+name:
+  fr: Enseignement explicite
+  en: Direct instruction
+pedagraph_graph: direct_instruction
+sources:
+- 'Engelmann, S., & Carnine, D. (1982). Theory of instruction: Principles and applications. Irvington.'
+- Rosenshine, B. (2012). Principles of instruction. American Educator, 36(1), 12-19.
+summary:
+  en: Explicit explanation and modelling, guided practice, immediate corrective feedback.
+principles:
+- id: principle_30
+  text: Explicit teaching is a system of step-by-step instructional approaches in which teachers examine the individual
+    elements they are planning to teach and continually check for student understanding.
+  source: kentucky_explicit.pdf
+  quote: Explicit teaching is a system of step-by-step instructional approaches in which teachers examine the individual
+    elements they are planning to teach and continually check for student understanding.
+- id: principle_31
+  text: Engagement of learners is enhanced by enabling them to clearly express the learning goals and success criteria.
+  source: kentucky_explicit.pdf
+  quote: strategy which allows learners to actively engage in the content and clearly articulate the learning goals
+    and success criteria (Marzano, 2017).
+- id: principle_41
+  text: Presenting new material is insufficient; students must spend time rehearsing (rephrasing, summarizing) to
+    store material in long-term memory.
+  source: rosenshine_unesco.pdf
+  quote: '"It is not enough simply to present students with new material, because the material will be forgotten
+    unless there is sufficient rehearsal...students need to spend additional time rephrasing, elaborating and summarizing
+    the new material in order to store this material in their long-term memory."'
+- id: principle_18
+  text: Scaffolding should be designed to transfer responsibility from teacher-regulated to student-regulated behaviors.
+  source: evidence_in_design_pmc.pdf
+  quote: Clearly showed the transfer of responsibility from teacher-regulated to student-regulated behaviors.
+- id: principle_22
+  text: Teaching what something is, how to do it, and when to do it enables learners to become independent, self-regulated.
+  source: explicit_instruction_sample.pdf
+  quote: you not only should teach what something is, but, whenever appropriate, should also teach how something
+    is done and when to do it. When you convey all three forms of knowledge to your students, they are much more
+    likely to become independent, self-regulated learners.
+- id: principle_23
+  text: Not all instructional elements are necessary in all situations; the amount of scaffolding varies depending
+    on skill complexity and learner characteristics.
+  source: explicit_instruction_sample.pdf
+  quote: Not all elements are necessary in all instructional situations, and not all elements are used to the same
+    degree for each skill or strategy taught. The amount of support provided via scaffolding will vary, depending
+    on what is being taught... and to whom it is being taught.
+style:
+  en: Explain explicitly and concisely, then ask the student to apply the explanation immediately.
+moves:
+  0: plan_monitor
+  1: prompt_compare
+  2: point_to_clause
+  3: explain_directly
+  4: completion_problem
+on_success: confirm
+defaults:
+  initiative: proactive
+  proactive_after_failures: 1
+  help_gate_attempts: 0
+  start_level: 3
+  max_level: 4
+  level_rule: escalate
+  feedback_detail: diagnosis
+avoid:
+- Leaving errors uncorrected.
+- Vague discovery prompts.
+pedagraph_built_at: '2026-07-08T20:22:20.314650+00:00'

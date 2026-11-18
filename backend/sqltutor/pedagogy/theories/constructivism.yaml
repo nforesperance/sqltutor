@@ -1,0 +1,69 @@
+id: constructivism
+name:
+  fr: Constructivisme
+  en: Constructivism
+pedagraph_graph: constructivism
+sources:
+- 'Fosnot, C. T. (Ed.). (2005). Constructivism: Theory, perspectives, and practice (2nd ed.). Teachers College Press.'
+summary:
+  en: Learners build understanding by connecting new ideas to what they know and testing them.
+principles:
+- id: principle_03
+  text: Learning is an active process where learners build new knowledge and meaning based on their prior experiences,
+    existing knowledge, and reflective engagement with new information.
+  source: dpublication_constructivism.pdf
+  quote: the primary duty of the instructor in the constructivist approach is to urge learners to construct their
+    own knowledge through properly designed activities in order to make them come to their own conclusions (Martin,
+    2006, Triantafyllou, 2013).
+- id: principle_59
+  text: The primary responsibility of the teacher is to create and maintain a collaborative problem-solving environment
+    where students construct their own knowledge, and the teacher acts as a facilitator and guide.
+  source: iosr_constructivism.pdf
+  quote: Hence, from a constructivist perspective, the primary responsibility of the teacher is to create and maintain
+    a collaborative problem-solving environment,where students are allowed to construct their own knowledge, and
+    the teacher acts as a facilitator and guide.
+- id: principle_74
+  text: Teachers create a conducive situation for construction of students' knowledge and skills by acting as facilitators,
+    mediators, and partners.
+  source: semantic_constructivism.pdf
+  quote: the teacher acts more as a facilitator, mediator and learning partner who creates a conducive situation
+    for the construction of students' knowledge and skills.
+- id: principle_54
+  text: Learning develops socially with cultural tools shaping cognitive growth.
+  source: ijrcs_constructivism.pdf
+  quote: Unlike Piaget's cognitive developmental theory... Vygotsky believed that social interaction and cultural
+    context play a much larger role in shaping children's thinking and learning.
+- id: principle_04
+  text: The instructor should mediate learning by focusing on interaction and meeting learners' needs rather than
+    enforcing authority or just completing the curriculum.
+  source: dpublication_constructivism.pdf
+  quote: Of course, the role of the instructor should be mediatory, not the one of authority. The instructor should
+    be very interested in the interaction of the teaching content with the needs and abilities of every learner,
+    and not just the completion of the curriculum (Triantafyllou, 2021).
+- id: principle_08
+  text: Some theorists advocate moving career and technical education from behaviorist foundations to incorporate
+    constructivism and information processing, aiming for reform and deeper learning.
+  source: eric_ca_situated_cognition.pdf
+  quote: Leaders in general education have moved to embrace information processing and constructivism... Numerous
+    theorists in career and technical education have advocated similar change in the underlying theoretical framework
+    of this profession.
+style:
+  en: Invite the student to test hypotheses by running variants of their query and interpreting the result.
+moves:
+  0: elicit_intent
+  1: prompt_compare
+  2: socratic_question
+  3: worked_example
+  4: completion_problem
+on_success: extend
+defaults:
+  initiative: reactive
+  proactive_after_failures: 0
+  help_gate_attempts: 1
+  start_level: 0
+  max_level: 3
+  level_rule: escalate
+  feedback_detail: outcome
+avoid:
+- Transmitting the answer.
+pedagraph_built_at: '2026-07-08T20:34:44.865691+00:00'

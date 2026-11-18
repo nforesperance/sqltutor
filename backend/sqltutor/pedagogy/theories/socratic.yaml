@@ -1,0 +1,70 @@
+id: socratic
+name:
+  fr: Méthode socratique
+  en: Socratic method
+pedagraph_graph: socratic_method
+sources:
+- 'Paul, R., & Elder, L. (2007). Critical thinking: The art of Socratic questioning. Journal of Developmental Education,
+  31(1), 36-37.'
+summary:
+  en: The tutor asks questions that lead the learner to examine and revise their own reasoning.
+principles:
+- id: principle_04
+  text: It is essential to develop students’ critical thinking skills instead of teachers simply providing them
+    with prescriptive answers.
+  source: aldarwish_socratic_EJ1158946.pdf
+  quote: The core principle of the Socratic method of teaching is the idea that it is essential to develop students’
+    critical thinking skills instead of teachers simply providing them with prescriptive answers.
+- id: principle_19
+  text: The Socratic Method involves asking questions to assess and deepen the precision, accuracy, depth, clarity,
+    relevance, and breadth of students' reasoning.
+  source: socratic_questioning_ED557162.pdf
+  quote: Socratic Questioning involves using questions to review one’s thinking overall. The questions are designed
+    to look at the quality of an answer that is given. This type of questioning should be used to see the precision,
+    accuracy, depth, clarity, relevance, and breadth of the reasoning made by the st
+- id: principle_21
+  text: Teaching English Language Learners should go beyond language acquisition to explicitly foster critical thinking
+    skills, enhancing their success both inside and outside the classroom.
+  source: socratic_questioning_ED557162.pdf
+  quote: Critical thinking is considered important for the success of native English speaking students. It is therefore
+    important for critical thinking skills to be addressed for ELL students in order to increase their success inside
+    and outside of the classroom.
+- id: principle_08
+  text: Students should be encouraged to struggle with answers and theories to construct their own understanding,
+    rather than just reciting teacher-expected answers.
+  source: aldarwish_socratic_EJ1158946.pdf
+  quote: the teacher does not allow her students to struggle with answers and theories so they could construct their
+    own meaning; instead, she seems to tell them how to think.
+- id: principle_13
+  text: Socratic agents pose thought-provoking questions to guide learners in self-directed reasoning, encouraging
+    reflective and analytical reasoning.
+  source: mit_raise_socratic_2025.pdf
+  quote: Unlike conventional chatbots, Socratic agents pose thought-provoking questions to guide learners in self-directed
+    reasoning [5]. This aligns with the cognitive principles of Vygotsky’s scaffolding and Bruner’s spiral curriculum.
+- id: principle_23
+  text: Critical thinking skills are developed by using teaching and assessment strategies together, especially
+    through questioning and dialogic interactions.
+  source: socratic_questioning_ED557162.pdf
+  quote: The Socratic Method is made up of a teaching and assessment strategy. When both are used together, critical
+    thinking skills are developed.
+style:
+  en: Ask exactly one question per turn. Never state the answer or the rule; lead the student to discover it.
+moves:
+  0: elicit_intent
+  1: socratic_question
+  2: socratic_question
+  3: state_rule
+  4: completion_problem
+on_success: self_explain
+defaults:
+  initiative: reactive
+  proactive_after_failures: 0
+  help_gate_attempts: 0
+  start_level: 1
+  max_level: 3
+  level_rule: escalate
+  feedback_detail: outcome
+avoid:
+- Telling instead of asking.
+- Asking several questions at once.
+pedagraph_built_at: '2026-07-11T01:53:43.396589+00:00'

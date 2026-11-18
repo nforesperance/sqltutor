@@ -1,0 +1,843 @@
+"""The tutor's core: one object that owns content, engines, policies and the
+database, and implements every learner and teacher action.
+
+Order of operations on a submission (each step is logged):
+  1. execute on the learner's engine, grade against the reference run on the same engine
+  2. diagnose (execution evidence + query structure)
+  3. update exercise state and the learner model (blame-assigned BKT evidence)
+  4. close or open a micro-randomized decision window (experiments)
+  5. evaluate switching rules under the safety envelope (theory switching)
+  6. decide whether the tutor speaks, with which move and level, and render the turn
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import secrets
+import threading
+from dataclasses import asdict
+
+import sqlglot
+import sqlglot.expressions as exp
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
+
+from .config import Settings
+from .content.loader import Content, load_content
+from .content.models import tr
+from .db import (Allocation, Assignment, AssessmentResponse, AuthToken, ChatMessage, DecisionPoint,
+                 Event, ExerciseState, KCState, Learner, ParticipantCode, Setting, make_sessionmaker, now)
+from .grading.compare import compare
+from .grading.diagnose import completion_clause, completion_problem, diagnose
+from .grading.findings import SPECS, text
+from .learner.tracer import evidence_targets, tracer_for_course
+from .pedagogy.moves import KC_PRIMER_FINDING
+from .pedagogy.policy import PolicyBook, TurnContext, decide, next_contingent_level
+from .pedagogy.rules import Switching, block_arm, load_experiments, test
+from .sandbox.oracle_engine import try_connect
+from .sandbox.sqlite_engine import SQLiteEngine
+from .tutor.llm import LLM
+from .tutor.pipeline import TurnInput, run_turn
+
+MSG = {
+    "correct": {"fr": "Le résultat correspond à ce qui est demandé.", "en": "The result matches what is asked."},
+    "wrong": {"fr": "La requête s'exécute, mais le résultat ne correspond pas.",
+              "en": "The query runs, but the result does not match."},
+    "error": {"fr": "Le serveur refuse la requête.", "en": "The server rejects the query."},
+    "hardcoded": {"fr": "Ta réponse donne le bon résultat, mais elle ne lit pas les tables : elle ne peut pas servir de solution.",
+                  "en": "Your answer gives the right result, but it does not read the tables: it cannot count as a solution."},
+    "reordered": {"fr": "(Tes colonnes sont dans un autre ordre que celui de l'énoncé ; c'est accepté.)",
+                  "en": "(Your columns are in a different order from the statement; that is accepted.)"},
+    "refused_suspended": {"fr": "L'aide est suspendue pour cette activité.", "en": "Help is suspended for this activity."},
+    "refused_gate": {"fr": "Essaie d'abord : l'aide s'ouvre après {n} soumission(s).",
+                     "en": "Try first: help opens after {n} submission(s)."},
+    "refused_submit_first": {"fr": "Soumets une nouvelle version avant de demander l'aide suivante.",
+                             "en": "Submit a new version before asking for more help."},
+    "refused_wait": {"fr": "Encore {n} secondes avant l'aide suivante.", "en": "{n} more seconds before the next help."},
+    "refused_exhausted": {"fr": "Tu as reçu toute l'aide prévue pour cet exercice. Tu peux en discuter dans le chat, ou passer à l'exercice suivant.",
+                          "en": "You have received all the help planned for this exercise. You can discuss it in the chat, or move on."},
+}
+
+
+def _m(key, lang, **kw):
+    s = MSG[key].get(lang) or MSG[key]["fr"]
+    return s.format(**kw) if kw else s
+
+
+def _hash(s: str) -> str:
+    return hashlib.sha256(s.encode()).hexdigest()
+
+
+class NotFound(Exception):
+    pass
+
+
+class Forbidden(Exception):
+    pass
+
+
+class Runtime:
+    def __init__(self, settings: Settings, content: Content | None = None):
+        self.s = settings
+        self.content = content or load_content(settings.course_dir, settings.datasets_dir)
+        self.course = self.content.course
+        cd = settings.course_dir
+        self.book = PolicyBook.load(settings.theories_dir, cd / "policies.yaml")
+        self.switching = Switching.load(cd / "switching.yaml")
+        self.experiments = load_experiments(cd / "experiments.yaml")
+        self._validate_references()
+        self.tracer = tracer_for_course(self.course)
+        self.sqlite = SQLiteEngine(self.content.datasets, dialect=self.course.dialect,
+                                   timeout_ms=settings.query_timeout_ms, max_rows=settings.max_rows)
+        self.server_engine = self.sqlite
+        if settings.engine == "oracle":
+            eng, msg = try_connect(settings.oracle_dsn, settings.oracle_user, settings.oracle_password,
+                                   self.content.datasets, timeout_ms=settings.query_timeout_ms,
+                                   max_rows=settings.max_rows)
+            if eng is None:
+                raise RuntimeError(f"cannot connect to Oracle: {msg}")
+            self.server_engine = eng
+        self.learner_engines: dict[str, object] = {}
+        self.llm = LLM(settings)
+        self.db_engine, self.Session = make_sessionmaker(settings.database_url)
+        self._expected: dict[tuple, object] = {}
+        self._lock = threading.Lock()
+
+    def _validate_references(self):
+        if self.course.default_policy not in self.book.specs:
+            raise ValueError(f"default policy {self.course.default_policy} not defined")
+        for r in self.switching.rules:
+            if r.to not in self.book.specs:
+                raise ValueError(f"switching rule {r.id}: unknown policy {r.to}")
+        for e in self.experiments:
+            for a in e.arms:
+                if a.get("policy") and a["policy"] not in self.book.specs:
+                    raise ValueError(f"experiment {e.id}: unknown policy {a['policy']}")
+            if e.kind == "form_order":
+                for a in e.arms:
+                    if not (self.course.form(a["pre"]) and self.course.form(a["post"])):
+                        raise ValueError(f"experiment {e.id}: unknown form")
+
+    # ---------------------------------------------------------------- utilities
+    def log(self, db, type_: str, learner_id: str | None = None, exercise_id: str | None = None, **data):
+        db.add(Event(course_id=self.course.id, learner_id=learner_id, type=type_,
+                     exercise_id=exercise_id, data=data))
+
+    def exercise(self, eid: str):
+        ex = self.course.exercise(eid)
+        if ex is None:
+            raise NotFound(f"exercise {eid}")
+        return ex
+
+    def engine_for(self, learner_id: str):
+        return self.learner_engines.get(learner_id) or self.server_engine
+
+    def expected(self, engine, kind: str, item):
+        key = (engine.key, kind, item.id)
+        r = self._expected.get(key)
+        if r is None:
+            ds = item.dataset if hasattr(item, "dataset") else None
+            r = engine.run(item.solution, ds)
+            if not r.ok:
+                raise RuntimeError(f"reference solution of {item.id} failed on {engine.key}: {r.error_message}")
+            self._expected[key] = r
+        return r
+
+    def reads_tables(self, sql: str, dataset) -> bool:
+        names = {t.name.lower() for t in dataset.tables}
+        try:
+            tree = sqlglot.parse_one(sql, read=self.course.dialect)
+        except Exception:
+            return True   # let the engine and comparison decide
+        return any(t.name.lower() in names for t in tree.find_all(exp.Table))
+
+    @staticmethod
+    def schema_text(dataset) -> str:
+        return "\n".join(f"{t.name}(" + ", ".join(
+            c.name + (" PK" if c.pk else "") + (f" -> {c.references}" if c.references else "")
+            for c in t.columns) + ")" for t in dataset.tables)
+
+    @staticmethod
+    def schema_view(dataset, lang: str) -> list[dict]:
+        return [{"name": t.name, "description": tr(t.description, lang),
+                 "columns": [{"name": c.name, "type": c.type, "pk": c.pk, "references": c.references,
+                              "nullable": c.nullable} for c in t.columns]} for t in dataset.tables]
+
+    def setting(self, db, key: str, default=None):
+        row = db.get(Setting, key)
+        return row.value if row else default
+
+    def set_setting(self, db, key: str, value, author: str):
+        row = db.get(Setting, key)
+        if row is None:
+            db.add(Setting(key=key, value=value, author=author))
+        else:
+            row.value, row.author, row.updated_at = value, author, now()
+        self.log(db, "TEACHER_SETTING", key=key, value=value, author=author)
+
+    # ---------------------------------------------------------------- auth
+    def issue_token(self, db, role: str, learner_id: str | None = None) -> str:
+        tok = secrets.token_urlsafe(32)
+        db.add(AuthToken(token_hash=_hash(tok), role=role, learner_id=learner_id,
+                         expires_at=now() + dt.timedelta(hours=self.s.token_ttl_hours)))
+        return tok
+
+    def resolve_token(self, db, tok: str) -> AuthToken | None:
+        row = db.get(AuthToken, _hash(tok or ""))
+        if row is None:
+            return None
+        exp_at = row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=dt.timezone.utc)
+        return row if exp_at > now() else None
+
+    def enroll(self, db, pseudonym: str | None, code: str | None, lang: str, consent: bool):
+        subgroup = ""
+        pc = None
+        if code:
+            pc = db.get(ParticipantCode, _hash(code.strip().upper()))
+            if pc is None:
+                raise Forbidden("unknown participant code")
+            if pc.used_by:
+                learner = db.get(Learner, pc.used_by)
+                self.log(db, "LOGIN", learner.id)
+                return learner, self.issue_token(db, "learner", learner.id)
+            subgroup = pc.subgroup
+            pseudonym = pseudonym or pc.label or code.strip().upper()
+        elif not self.s.open_enrollment:
+            raise Forbidden("a participant code is required")
+        pseudonym = (pseudonym or "").strip()[:64]
+        if not pseudonym:
+            raise Forbidden("pseudonym required")
+        learner = db.scalar(select(Learner).where(Learner.course_id == self.course.id,
+                                                  Learner.pseudonym == pseudonym))
+        if learner is None:
+            learner = Learner(course_id=self.course.id, pseudonym=pseudonym,
+                              lang=lang if lang in self.course.languages else "fr",
+                              subgroup=subgroup, consent=consent)
+            db.add(learner)
+            db.flush()
+            self.log(db, "ENROLL", learner.id, subgroup=subgroup, lang=learner.lang, consent=consent,
+                     via_code=bool(code))
+        else:
+            self.log(db, "LOGIN", learner.id)
+        if pc is not None:
+            pc.used_by = learner.id
+        return learner, self.issue_token(db, "learner", learner.id)
+
+    def make_codes(self, db, n: int, subgroup: str, author: str) -> list[str]:
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        codes = []
+        for _ in range(max(1, min(n, 500))):
+            c = "".join(secrets.choice(alphabet) for _ in range(4)) + "-" + \
+                "".join(secrets.choice(alphabet) for _ in range(4))
+            db.add(ParticipantCode(code_hash=_hash(c), label=c, subgroup=subgroup))
+            codes.append(c)
+        self.log(db, "CODES_CREATED", n=len(codes), subgroup=subgroup, author=author)
+        return codes
+
+    # ---------------------------------------------------------------- state
+    def ex_state(self, db, learner_id: str, eid: str) -> ExerciseState:
+        st = db.get(ExerciseState, (learner_id, eid))
+        if st is None:
+            st = ExerciseState(learner_id=learner_id, exercise_id=eid)
+            db.add(st)
+            db.flush()
+            self.log(db, "EXERCISE_START", learner_id, eid)
+        return st
+
+    def kc_state(self, db, learner_id: str, kc: str) -> KCState:
+        k = db.get(KCState, (learner_id, kc))
+        if k is None:
+            k = KCState(learner_id=learner_id, kc=kc, p_mastery=self.tracer.initial(kc), n_obs=0)
+            db.add(k)
+            db.flush()
+        return k
+
+    def mastery(self, db, learner_id: str) -> dict[str, float]:
+        rows = db.scalars(select(KCState).where(KCState.learner_id == learner_id)).all()
+        have = {r.kc: r.p_mastery for r in rows}
+        return {k.id: round(have.get(k.id, self.tracer.initial(k.id)), 3) for k in self.course.kcs}
+
+    def focus_kc(self, ex, st: ExerciseState) -> str:
+        f = (st.last_finding or {})
+        if f.get("kc") in ex.kcs:
+            return f["kc"]
+        return ex.kcs[0]
+
+    # ---------------------------------------------------------------- experiments
+    def allocate(self, db, exp_obj, stratum: str) -> tuple[str, int]:
+        """Take the next position atomically (UPDATE ... RETURNING), so concurrent
+        requests can never receive the same slot of a randomization block."""
+        if db.get(Allocation, (exp_obj.id, stratum)) is None:
+            try:
+                with db.begin_nested():
+                    db.add(Allocation(experiment_id=exp_obj.id, stratum=stratum, position=0))
+            except IntegrityError:
+                pass
+        new_pos = db.execute(update(Allocation).where(Allocation.experiment_id == exp_obj.id,
+                                                      Allocation.stratum == stratum)
+                             .values(position=Allocation.position + 1)
+                             .returning(Allocation.position)).scalar_one()
+        pos = new_pos - 1
+        return block_arm(exp_obj.id, stratum, pos, exp_obj.arm_ids, exp_obj.block_size), pos
+
+    def assignment(self, db, exp_obj, learner_id: str) -> str:
+        a = db.get(Assignment, (exp_obj.id, learner_id))
+        if a is None:
+            learner = db.get(Learner, learner_id)
+            stratum = learner.subgroup or "all"
+            arm, pos = self.allocate(db, exp_obj, stratum)
+            a = Assignment(experiment_id=exp_obj.id, learner_id=learner_id, arm=arm, stratum=stratum, position=pos)
+            db.add(a)
+            db.flush()
+            self.log(db, "RANDOMIZATION", learner_id, experiment=exp_obj.id, arm=arm, stratum=stratum,
+                     position=pos, algorithm="permuted_block", block_size=exp_obj.block_size)
+        return a.arm
+
+    # ---------------------------------------------------------------- policy resolution
+    def base_policy(self, db, learner_id: str, ex) -> tuple[str, str]:
+        for e in self.experiments:
+            if e.active and e.kind == "between_subjects" and e.in_scope(ex):
+                arm = self.assignment(db, e, learner_id)
+                pid = e.arm(arm).get("policy")
+                if pid:
+                    return pid, f"experiment:{e.id}:{arm}"
+        for key in (f"assign:exercise:{ex.id}", f"assign:unit:{ex.unit}", f"assign:kc:{ex.kcs[0]}"):
+            v = self.setting(db, key)
+            if v and v.get("policy"):
+                return v["policy"], f"teacher:{key}"
+        return self.course.default_policy, "default"
+
+    def policy(self, db, learner_id: str, ex, st: ExerciseState):
+        if st.policy_id and (st.policy_source or "").startswith(("switch:", "mrt:")):
+            return self.book.effective(st.policy_id), st.policy_source
+        pid, src = self.base_policy(db, learner_id, ex)
+        if pid != st.policy_id or src != st.policy_source:
+            self.log(db, "POLICY_RESOLVED", learner_id, ex.id, policy=pid, source=src,
+                     theory=self.book.effective(pid).theory)
+            st.policy_id, st.policy_source = pid, src
+        return self.book.effective(pid), src
+
+    def bounds(self, db, ex) -> dict:
+        b = {}
+        for key in ("bounds:course", f"bounds:unit:{ex.unit}", f"bounds:exercise:{ex.id}"):
+            b.update({k: v for k, v in (self.setting(db, key) or {}).items() if v is not None})
+        return b
+
+    def facts(self, db, learner_id: str, ex, st: ExerciseState, pol) -> dict:
+        kc = self.focus_kc(ex, st)
+        f = st.last_finding or {}
+        learner = db.get(Learner, learner_id)
+        solved = db.scalar(select(func.count()).select_from(ExerciseState).where(
+            ExerciseState.learner_id == learner_id, ExerciseState.status == "solved")) or 0
+        tried = db.scalar(select(func.count()).select_from(ExerciseState).where(
+            ExerciseState.learner_id == learner_id, ExerciseState.submissions > 0)) or 0
+        started = st.started_at if st.started_at.tzinfo else st.started_at.replace(tzinfo=dt.timezone.utc)
+        return {"consecutive_failures": st.consecutive_failures, "failures": st.failures,
+                "submissions": st.submissions, "help_count": st.help_count,
+                "last_help_level": st.last_help_level, "last_finding": f.get("code"),
+                "last_finding_kc": f.get("kc"), "last_error_category": f.get("error_category"),
+                "mastery": self.kc_state(db, learner_id, kc).p_mastery,
+                "time_on_task_s": int((now() - started).total_seconds()),
+                "subgroup": learner.subgroup, "exercise": ex.id, "unit": ex.unit, "kc": kc,
+                "policy": pol.id, "theory": pol.theory,
+                "success_rate": round(solved / tried, 3) if tried else 0.0}
+
+    def turn_context(self, db, learner_id, ex, st, trigger) -> TurnContext:
+        kc = self.focus_kc(ex, st)
+        ks = self.kc_state(db, learner_id, kc)
+        last_help = st.last_help_at
+        secs = None
+        if last_help is not None:
+            lh = last_help if last_help.tzinfo else last_help.replace(tzinfo=dt.timezone.utc)
+            secs = (now() - lh).total_seconds()
+        return TurnContext(trigger=trigger, submissions=st.submissions,
+                           consecutive_failures=st.consecutive_failures, help_count=st.help_count,
+                           last_help_level=st.last_help_level,
+                           submissions_since_help=st.submissions - st.submissions_at_last_help,
+                           seconds_since_help=secs, mastery=ks.p_mastery, contingent_level=ks.contingent_level,
+                           has_diagnosis=bool(st.last_finding and st.last_finding.get("code")),
+                           bounds=self.bounds(db, ex))
+
+    # ---------------------------------------------------------------- tutor turns
+    def _turn(self, db, learner: Learner, ex, st, pol, decision, trigger, student_message=None,
+              counts_as_help=True):
+        eng = self.engine_for(learner.id)
+        ds = self.content.datasets[ex.dataset]
+        f = st.last_finding or {}
+        code = f.get("code")
+        if not code and decision.level and decision.level >= 3:
+            code = KC_PRIMER_FINDING.get(ex.kcs[0])
+        expected = self.expected(eng, "exercise", ex)
+        completion = completion_problem(ex.solution, completion_clause(code, ex.solution, self.course.dialect),
+                                        self.course.dialect) if decision.level == 4 else None
+        history = [{"role": m.role, "text": m.text} for m in db.scalars(
+            select(ChatMessage).where(ChatMessage.learner_id == learner.id, ChatMessage.exercise_id == ex.id)
+            .order_by(ChatMessage.id)).all()]
+        lang = learner.lang
+        summary = None
+        if st.last_sql is not None:
+            summary = f.get("summary")
+        ti = TurnInput(lang=lang, decision=decision, policy=pol, theory=self.book.theories[pol.theory],
+                       exercise_prompt=tr(ex.prompt, lang), schema_text=self.schema_text(ds),
+                       student_sql=st.last_sql, result_summary=summary, finding_code=code,
+                       facts=f.get("facts", {}), completion=completion, history=history,
+                       student_message=student_message, learner_state={
+                           "mastery": self.mastery(db, learner.id), "submissions": st.submissions,
+                           "consecutive_failures": st.consecutive_failures, "help_count": st.help_count},
+                       has_submission=st.submissions > 0, trigger=trigger)
+        turn = run_turn(ti, self.llm, lambda q: eng.run(q, ex.dataset), expected, ex.ordered, ex.solution,
+                        self.s.llm_max_regenerations)
+        db.add(ChatMessage(learner_id=learner.id, exercise_id=ex.id, role="tutor", text=turn.text, turn_id=turn.id))
+        if counts_as_help and decision.level is not None:
+            st.help_count += 1
+            st.last_help_level = decision.level
+            st.last_help_at = now()
+            st.submissions_at_last_help = st.submissions
+            if decision.level >= 4:
+                st.bottom_out = True
+        self.log(db, "TUTOR_TURN", learner.id, ex.id, trigger=trigger, turn_id=turn.id, policy=pol.id,
+                 theory=pol.theory, decision_mode=pol.params["decision_mode"], decision=decision.to_dict(),
+                 finding=code, renderer=turn.renderer, markers=turn.markers, regenerations=turn.regenerations,
+                 fallback_reason=turn.fallback_reason, llm=turn.llm, text=turn.text, counts_as_help=counts_as_help)
+        return {"id": turn.id, "text": turn.text, "level": decision.level, "trigger": trigger}
+
+    # ---------------------------------------------------------------- learner actions
+    def course_view(self, db, learner: Learner) -> dict:
+        lang = learner.lang
+        states = {s.exercise_id: s for s in db.scalars(
+            select(ExerciseState).where(ExerciseState.learner_id == learner.id)).all()}
+        units = []
+        for u in self.course.units:
+            avail = self.setting(db, f"available:unit:{u.id}", {"available": True}).get("available", True)
+            exs = [{"id": e.id, "kcs": e.kcs, "difficulty": e.difficulty,
+                    "status": states[e.id].status if e.id in states else "new",
+                    "title": tr(e.prompt, lang)[:80]} for e in self.course.exercises if e.unit == u.id]
+            units.append({"id": u.id, "title": tr(u.title, lang), "available": avail, "exercises": exs})
+        nxt = next((e["id"] for u in units if u["available"] for e in u["exercises"]
+                    if e["status"] not in ("solved", "skipped")), None)
+        return {"course": {"id": self.course.id, "title": tr(self.course.title, lang), "dialect": self.course.dialect},
+                "learner": {"pseudonym": learner.pseudonym, "lang": lang},
+                "kcs": [{"id": k.id, "name": tr(k.name, lang)} for k in self.course.kcs],
+                "mastery": self.mastery(db, learner.id), "units": units, "next": nxt,
+                "assessment": self.assessment_status(db, learner),
+                "engine": self.engine_info(learner.id)}
+
+    def engine_info(self, learner_id: str) -> dict:
+        eng = self.engine_for(learner_id)
+        return {"key": eng.key if eng is not self.sqlite else "sqlite", "label": eng.label,
+                "personal": learner_id in self.learner_engines,
+                "learner_oracle_allowed": self.s.allow_learner_oracle}
+
+    def exercise_view(self, db, learner: Learner, eid: str) -> dict:
+        ex = self.exercise(eid)
+        lang = learner.lang
+        ds = self.content.datasets[ex.dataset]
+        st = self.ex_state(db, learner.id, eid)
+        pol, _ = self.policy(db, learner.id, ex, st)
+        exp_r = self.expected(self.engine_for(learner.id), "exercise", ex) if self.course.show_expected else None
+        chat = [{"role": m.role, "text": m.text, "ts": m.created_at.isoformat()} for m in db.scalars(
+            select(ChatMessage).where(ChatMessage.learner_id == learner.id, ChatMessage.exercise_id == eid)
+            .order_by(ChatMessage.id)).all()]
+        probe = decide(self.book, pol, self.turn_context(db, learner.id, ex, st, "help_request"))
+        db.commit()
+        return {"id": ex.id, "unit": ex.unit, "kcs": ex.kcs, "prompt": tr(ex.prompt, lang),
+                "starter": st.last_sql or ex.starter, "ordered": ex.ordered,
+                "schema": self.schema_view(ds, lang),
+                "expected": {"columns": exp_r.columns, "rows": exp_r.rows} if exp_r else None,
+                "status": st.status, "submissions": st.submissions, "chat": chat,
+                "help": {"available": probe.refused is None, "reason": self._refusal(probe.refused, lang)}}
+
+    def _refusal(self, code: str | None, lang: str) -> str | None:
+        if not code:
+            return None
+        kind, _, arg = code.partition(":")
+        if kind == "gate":
+            return _m("refused_gate", lang, n=arg)
+        if kind == "wait":
+            return _m("refused_wait", lang, n=arg)
+        return _m(f"refused_{kind}", lang)
+
+    def run(self, db, learner: Learner, eid: str, sql: str) -> dict:
+        ex = self.exercise(eid)
+        st = self.ex_state(db, learner.id, eid)
+        r = self.engine_for(learner.id).run(sql, ex.dataset)
+        st.runs += 1
+        self.log(db, "QUERY_RUN", learner.id, eid, sql=sql, ok=r.ok, error_code=r.error_code,
+                 error_category=r.error_category, rows=len(r.rows), engine=r.engine, emulated=r.emulated)
+        db.commit()
+        return r.to_dict()
+
+    def submit(self, db, learner: Learner, eid: str, sql: str) -> dict:
+        ex = self.exercise(eid)
+        ds = self.content.datasets[ex.dataset]
+        lang = learner.lang
+        eng = self.engine_for(learner.id)
+        st = self.ex_state(db, learner.id, eid)
+        was_solved, was_bottom_out = st.status == "solved", st.bottom_out
+        pol_before, _ = self.policy(db, learner.id, ex, st)
+
+        # 1-2. execute, grade, diagnose
+        r = eng.run(sql, ex.dataset)
+        expected = self.expected(eng, "exercise", ex)
+        reads = self.reads_tables(sql, ds)
+        cmp = compare(r, expected, ex.ordered) if r.ok else None
+        correct = bool(cmp and cmp.correct and reads)
+        diag = diagnose(sql, r, cmp, ex.solution, ds, ex.kcs, self.course.dialect, reads)
+        primary = diag.primary
+
+        # 3. exercise state + learner model
+        st.submissions += 1
+        st.last_sql = sql
+        had_help = st.help_count > 0
+        if correct:
+            st.consecutive_failures = 0
+            if not was_solved:
+                st.status, st.solved_at = "solved", now()
+        else:
+            st.failures += 1
+            st.consecutive_failures += 1
+            if st.status == "new":
+                st.status = "attempted"
+        summary = (f"error {r.error_code or r.error_category}: {r.error_message}" if not r.ok else
+                   f"{cmp.n_got_rows} rows x {cmp.n_got_cols} columns (expected {cmp.n_expected_rows} x "
+                   f"{cmp.n_expected_cols}); missing e.g. {cmp.missing[:2]}; extra e.g. {cmp.extra[:2]}")
+        st.last_finding = ({"code": primary.code, "kc": primary.kc, "clause": primary.clause,
+                            "evidence": primary.evidence, "error_category": r.error_category,
+                            "facts": {k: v for k, v in primary.facts.items() if not k.endswith("_rows")},
+                            "summary": summary}
+                           if primary and not correct else {"summary": summary} if not correct else None)
+        kc_updates = []
+        if not was_solved and not was_bottom_out and r.error_category not in ("forbidden", "timeout",
+                                                                             "unsupported_feature", "connection"):
+            for kc in evidence_targets(ex.kcs, correct, primary.kc if primary else None):
+                ks = self.kc_state(db, learner.id, kc)
+                rec = self.tracer.update(kc, ks.p_mastery, correct)
+                ks.p_mastery, ks.n_obs = rec.posterior, ks.n_obs + 1
+                kc_updates.append(rec.to_dict())
+        for kc in ex.kcs:
+            ks = self.kc_state(db, learner.id, kc)
+            ks.contingent_level = next_contingent_level(
+                ks.contingent_level, pol_before.params["start_level"], pol_before.params["max_level"],
+                "success" if correct else "failure", had_help)
+        self.log(db, "SUBMIT", learner.id, eid, sql=sql, correct=correct, reads_tables=reads,
+                 engine=r.engine, emulated=r.emulated, error_code=r.error_code, error_category=r.error_category,
+                 comparison=cmp.to_dict() if cmp else None, diagnosis=diag.to_dict(),
+                 policy=pol_before.id, theory=pol_before.theory, submission=st.submissions,
+                 bottom_out_before=was_bottom_out, kc_updates=kc_updates)
+
+        # 4. micro-randomized decision windows
+        dp_turn_trigger = None
+        if st.window:
+            w = dict(st.window)
+            w["after"] = w.get("after", 0) + 1
+            dp = db.get(DecisionPoint, w["dp_id"])
+            if correct or w["after"] >= w["size"]:
+                dp.closed_at, dp.recovered, dp.submissions_after = now(), correct, w["after"]
+                self.log(db, "WINDOW_END", learner.id, eid, decision_point=dp.id, experiment=dp.experiment_id,
+                         arm=dp.arm, recovered=correct, submissions_after=w["after"])
+                st.window = None
+                if (st.policy_source or "").startswith("mrt:"):
+                    st.policy_id, st.policy_source = None, None
+            else:
+                st.window = w
+        elif not correct:
+            dp_turn_trigger = self._maybe_decision_point(db, learner, ex, st, pol_before)
+
+        # 5. theory switching (not while an experiment window is open)
+        pol, src = self.policy(db, learner.id, ex, st)
+        if not correct and not st.window and not dp_turn_trigger:
+            facts = self.facts(db, learner.id, ex, st, pol)
+            since = None if st.last_switch_submission is None else st.submissions - st.last_switch_submission
+            out = self.switching.evaluate(facts, pol.support_rank(),
+                                          lambda pid: self.book.effective(pid).support_rank(),
+                                          st.switches, since, pol.id)
+            for rid, why in out.blocked:
+                self.log(db, "SWITCH_BLOCKED", learner.id, eid, rule=rid, reason=why, policy=pol.id, facts=facts)
+            if out.to:
+                self.log(db, "POLICY_SWITCH", learner.id, eid, rule=out.rule.id, note=out.rule.note,
+                         from_policy=pol.id, to_policy=out.to, facts=facts)
+                st.policy_id, st.policy_source = out.to, f"switch:{out.rule.id}"
+                st.switches += 1
+                st.last_switch_submission = st.submissions
+                pol, src = self.book.effective(out.to), st.policy_source
+
+        # 6. tutor turn
+        db.flush()
+        trigger = "submit_success" if correct else (dp_turn_trigger or "submit_failed")
+        decision = decide(self.book, pol, self.turn_context(db, learner.id, ex, st, trigger))
+        turn = None
+        if decision.speak:
+            turn = self._turn(db, learner, ex, st, pol, decision, trigger,
+                              counts_as_help=trigger != "submit_success")
+        else:
+            self.log(db, "TUTOR_SILENT", learner.id, eid, trigger=trigger, policy=pol.id, reasons=decision.reasons)
+
+        # feedback shown with the result, as the policy allows
+        if correct:
+            msg = _m("correct", lang) + (" " + _m("reordered", lang) if cmp and cmp.column_permutation else "")
+        elif r.ok and not reads and cmp and cmp.correct:
+            msg = _m("hardcoded", lang)
+        else:
+            msg = _m("wrong", lang) if r.ok else _m("error", lang)
+        detail = None
+        if not correct and primary and primary.code in SPECS:
+            fd = pol.params["feedback_detail"]
+            spec, facts_ = SPECS[primary.code], primary.facts
+            if fd == "symptom":
+                detail = text(spec.symptom, lang, facts_)
+            elif fd == "diagnosis":
+                detail = text(spec.symptom, lang, facts_) + " " + text(spec.locate, lang, facts_)
+        db.commit()
+        return {"correct": correct, "message": msg, "detail": detail, "result": r.to_dict(),
+                "status": st.status, "mastery": self.mastery(db, learner.id), "tutor": turn,
+                "help": self._help_probe(db, learner, ex, st)}
+
+    def _help_probe(self, db, learner, ex, st) -> dict:
+        pol, _ = self.policy(db, learner.id, ex, st)
+        probe = decide(self.book, pol, self.turn_context(db, learner.id, ex, st, "help_request"))
+        return {"available": probe.refused is None, "reason": self._refusal(probe.refused, learner.lang)}
+
+    def _maybe_decision_point(self, db, learner, ex, st, pol) -> str | None:
+        for e in self.experiments:
+            if not (e.active and e.kind == "micro_randomized"):
+                continue
+            facts = self.facts(db, learner.id, ex, st, pol)
+            if not test(e.trigger, facts):
+                continue
+            lim = e.limits or {}
+            q = select(func.count()).select_from(DecisionPoint).where(
+                DecisionPoint.experiment_id == e.id, DecisionPoint.learner_id == learner.id)
+            n_learner = db.scalar(q) or 0
+            n_kc = db.scalar(q.where(DecisionPoint.kc == facts["kc"])) or 0
+            n_ex = db.scalar(q.where(DecisionPoint.exercise_id == ex.id)) or 0
+            reasons = [n for n, bad in (("per_learner", n_learner >= lim.get("per_learner", 99)),
+                                        ("per_kc", n_kc >= lim.get("per_kc", 99)),
+                                        ("per_exercise", n_ex >= lim.get("per_exercise", 99)),
+                                        ("bottom_out", st.bottom_out),
+                                        ("switched", (st.policy_source or "").startswith("switch:"))) if bad]
+            if reasons:
+                self.log(db, "DECISION_POINT_SKIPPED", learner.id, ex.id, experiment=e.id, reasons=reasons)
+                continue
+            parts = {"kc": facts["kc"], "policy": pol.id, "exercise": ex.id, "unit": ex.unit}
+            stratum = "|".join(str(parts.get(s, "")) for s in e.strata) or "all"
+            arm, pos = self.allocate(db, e, stratum)
+            target = e.arm(arm).get("policy") or pol.id
+            dp = DecisionPoint(experiment_id=e.id, learner_id=learner.id, exercise_id=ex.id, kc=facts["kc"],
+                               stratum=stratum, position=pos, arm=arm, policy_before=pol.id, policy_after=target)
+            db.add(dp)
+            db.flush()
+            st.window = {"dp_id": dp.id, "size": e.window_submissions, "after": 0}
+            if target != pol.id:
+                st.policy_id, st.policy_source = target, f"mrt:{e.id}:{arm}"
+            self.log(db, "DECISION_POINT", learner.id, ex.id, experiment=e.id, decision_point=dp.id, arm=arm,
+                     stratum=stratum, position=pos, policy_before=pol.id, policy_after=target, facts=facts)
+            return "decision_point"
+        return None
+
+    def help(self, db, learner: Learner, eid: str) -> dict:
+        ex = self.exercise(eid)
+        st = self.ex_state(db, learner.id, eid)
+        pol, _ = self.policy(db, learner.id, ex, st)
+        decision = decide(self.book, pol, self.turn_context(db, learner.id, ex, st, "help_request"))
+        self.log(db, "HELP_REQUEST", learner.id, eid, policy=pol.id, refused=decision.refused,
+                 reasons=decision.reasons)
+        if decision.refused:
+            db.commit()
+            return {"tutor": None, "refused": self._refusal(decision.refused, learner.lang),
+                    "help": self._help_probe(db, learner, ex, st)}
+        turn = self._turn(db, learner, ex, st, pol, decision, "help_request")
+        db.commit()
+        return {"tutor": turn, "refused": None, "help": self._help_probe(db, learner, ex, st)}
+
+    def chat(self, db, learner: Learner, eid: str, message: str) -> dict:
+        ex = self.exercise(eid)
+        message = (message or "").strip()[:2000]
+        if not message:
+            raise Forbidden("empty message")
+        st = self.ex_state(db, learner.id, eid)
+        pol, _ = self.policy(db, learner.id, ex, st)
+        db.add(ChatMessage(learner_id=learner.id, exercise_id=eid, role="learner", text=message))
+        self.log(db, "CHAT_MESSAGE", learner.id, eid, text=message)
+        decision = decide(self.book, pol, self.turn_context(db, learner.id, ex, st, "chat"))
+        turn = self._turn(db, learner, ex, st, pol, decision, "chat", student_message=message, counts_as_help=False)
+        db.commit()
+        return {"tutor": turn}
+
+    def skip(self, db, learner: Learner, eid: str) -> dict:
+        ex = self.exercise(eid)
+        st = self.ex_state(db, learner.id, eid)
+        if st.status != "solved":
+            st.status = "skipped"
+        self.log(db, "EXERCISE_SKIP", learner.id, ex.id, submissions=st.submissions)
+        db.commit()
+        return {"status": st.status}
+
+    def set_lang(self, db, learner: Learner, lang: str):
+        if lang in self.course.languages:
+            learner.lang = lang
+            self.log(db, "LANG", learner.id, lang=lang)
+            db.commit()
+
+    # ---------------------------------------------------------------- assessments
+    def forms_for(self, db, learner_id: str) -> dict | None:
+        e = next((x for x in self.experiments if x.active and x.kind == "form_order"), None)
+        if e is None:
+            return None
+        arm = self.assignment(db, e, learner_id)
+        a = e.arm(arm)
+        return {"pre": a["pre"], "post": a["post"], "arm": arm}
+
+    def assessment_status(self, db, learner: Learner) -> dict:
+        forms = self.forms_for(db, learner.id)
+        if not forms:
+            return {"enabled": False}
+        done = {p: bool(db.scalar(select(func.count()).select_from(Event).where(
+            Event.learner_id == learner.id, Event.type == "ASSESSMENT_FINISHED",
+            Event.data["phase"].as_string() == p))) for p in ("pre", "post")}
+        post_open = self.setting(db, "assessment:post_open", {"open": True}).get("open", True)
+        return {"enabled": True, "pre_done": done["pre"], "post_done": done["post"], "post_open": post_open}
+
+    def assessment_view(self, db, learner: Learner, phase: str) -> dict:
+        forms = self.forms_for(db, learner.id)
+        if not forms or phase not in ("pre", "post"):
+            raise NotFound("assessment")
+        form = self.course.form(forms[phase])
+        ds = self.content.datasets[form.dataset]
+        answers = {a.item_id: a for a in db.scalars(select(AssessmentResponse).where(
+            AssessmentResponse.learner_id == learner.id, AssessmentResponse.phase == phase)).all()}
+        self.log(db, "ASSESSMENT_VIEW", learner.id, phase=phase, form=form.id)
+        db.commit()
+        return {"phase": phase, "form": form.id, "schema": self.schema_view(ds, learner.lang),
+                "done": self.assessment_status(db, learner).get(f"{phase}_done"),
+                "items": [{"id": it.id, "prompt": tr(it.prompt, learner.lang),
+                           "answer": answers[it.id].sql if it.id in answers else ""} for it in form.items]}
+
+    def assessment_run(self, db, learner: Learner, phase: str, sql: str) -> dict:
+        forms = self.forms_for(db, learner.id)
+        form = self.course.form(forms[phase])
+        r = self.engine_for(learner.id).run(sql, form.dataset)
+        self.log(db, "ASSESSMENT_RUN", learner.id, phase=phase, sql=sql, ok=r.ok, error_code=r.error_code)
+        db.commit()
+        return r.to_dict()
+
+    def assessment_answer(self, db, learner: Learner, phase: str, item_id: str, sql: str) -> dict:
+        forms = self.forms_for(db, learner.id)
+        form = self.course.form(forms[phase])
+        item = next((i for i in form.items if i.id == item_id), None)
+        if item is None:
+            raise NotFound(item_id)
+        if self.assessment_status(db, learner).get(f"{phase}_done"):
+            raise Forbidden("assessment already finished")
+        eng = self.engine_for(learner.id)
+        ds = self.content.datasets[form.dataset]
+        item_ds = type("I", (), {"id": item.id, "solution": item.solution, "dataset": form.dataset})
+        r = eng.run(sql, form.dataset)
+        expected = self.expected(eng, f"assessment:{form.id}", item_ds)
+        reads = self.reads_tables(sql, ds)
+        cmp = compare(r, expected, item.ordered) if r.ok else None
+        correct = bool(cmp and cmp.correct and reads)
+        diag = diagnose(sql, r, cmp, item.solution, ds, item.kcs, self.course.dialect, reads)
+        row = db.get(AssessmentResponse, (learner.id, phase, item_id))
+        if row is None:
+            row = AssessmentResponse(learner_id=learner.id, phase=phase, item_id=item_id, form_id=form.id,
+                                     sql=sql, correct=correct)
+            db.add(row)
+        row.sql, row.correct, row.submitted_at = sql, correct, now()
+        row.finding = diag.primary.code if diag.primary else None
+        self.log(db, "ASSESSMENT_ANSWER", learner.id, phase=phase, form=form.id, item=item_id, kcs=item.kcs,
+                 sql=sql, correct=correct, finding=row.finding, error_code=r.error_code)
+        db.commit()
+        return {"saved": True}
+
+    def assessment_finish(self, db, learner: Learner, phase: str) -> dict:
+        forms = self.forms_for(db, learner.id)
+        rows = db.scalars(select(AssessmentResponse).where(AssessmentResponse.learner_id == learner.id,
+                                                           AssessmentResponse.phase == phase)).all()
+        self.log(db, "ASSESSMENT_FINISHED", learner.id, phase=phase, form=forms[phase],
+                 answered=len(rows), correct=sum(r.correct for r in rows))
+        db.commit()
+        return {"finished": True}
+
+    # ---------------------------------------------------------------- learner Oracle connection
+    def connect_oracle(self, db, learner: Learner, dsn: str, user: str, password: str) -> dict:
+        if not self.s.allow_learner_oracle:
+            raise Forbidden("personal Oracle connections are disabled")
+        eng, msg = try_connect(dsn, user, password, self.content.datasets,
+                               timeout_ms=self.s.query_timeout_ms, max_rows=self.s.max_rows, pool_max=2)
+        self.log(db, "ORACLE_CONNECT", learner.id, dsn=dsn, user=user, ok=eng is not None, message=msg)
+        db.commit()
+        if eng is None:
+            return {"connected": False, "message": msg}
+        old = self.learner_engines.pop(learner.id, None)
+        if old is not None:
+            old.close()
+        self.learner_engines[learner.id] = eng
+        return {"connected": True, "datasets": self.oracle_status(learner)}
+
+    def oracle_status(self, learner: Learner) -> dict:
+        eng = self.learner_engines.get(learner.id)
+        if eng is None:
+            return {}
+        return {ds.id: eng.dataset_status(ds) for ds in self.content.datasets.values()}
+
+    def install_oracle_datasets(self, db, learner: Learner, replace: bool) -> dict:
+        eng = self.learner_engines.get(learner.id)
+        if eng is None:
+            raise Forbidden("not connected")
+        out = {ds.id: eng.install_dataset(ds, replace=replace) for ds in self.content.datasets.values()}
+        self._expected = {k: v for k, v in self._expected.items() if k[0] != eng.key}
+        self.log(db, "ORACLE_INSTALL", learner.id, replace=replace,
+                 result={k: v.get("installed") for k, v in out.items()})
+        db.commit()
+        return out
+
+    def disconnect_oracle(self, db, learner: Learner):
+        eng = self.learner_engines.pop(learner.id, None)
+        if eng is not None:
+            eng.close()
+            self.log(db, "ORACLE_DISCONNECT", learner.id)
+            db.commit()
+
+    # ---------------------------------------------------------------- teacher views
+    def overview(self, db) -> dict:
+        learners = db.scalars(select(Learner).where(Learner.course_id == self.course.id)
+                              .order_by(Learner.created_at)).all()
+        out = []
+        for l in learners:
+            states = db.scalars(select(ExerciseState).where(ExerciseState.learner_id == l.id)).all()
+            pre = db.scalars(select(AssessmentResponse).where(AssessmentResponse.learner_id == l.id)).all()
+            arms = {a.experiment_id: a.arm for a in db.scalars(select(Assignment).where(
+                Assignment.learner_id == l.id)).all()}
+            out.append({"id": l.id, "pseudonym": l.pseudonym, "subgroup": l.subgroup, "lang": l.lang,
+                        "solved": sum(s.status == "solved" for s in states),
+                        "attempted": sum(s.submissions > 0 for s in states),
+                        "help_turns": sum(s.help_count for s in states),
+                        "bottom_outs": sum(s.bottom_out for s in states),
+                        "policies": sorted({s.policy_id for s in states if s.policy_id}),
+                        "mastery": self.mastery(db, l.id), "arms": arms,
+                        "pre": sum(r.correct for r in pre if r.phase == "pre"),
+                        "post": sum(r.correct for r in pre if r.phase == "post")})
+        return {"learners": out, "kcs": [{"id": k.id, "name": tr(k.name, "fr")} for k in self.course.kcs]}
+
+    def policies_view(self) -> dict:
+        out = []
+        for pid, spec in self.book.specs.items():
+            eff = self.book.effective(pid)
+            th = self.book.theories[eff.theory]
+            out.append({"id": pid, "name": spec.name, "published": spec.published, "theory": eff.theory,
+                        "theory_name": th.name, "params": eff.params, "lineage": eff.lineage,
+                        "moves": {lvl: self.book.move_for(eff, lvl) for lvl in range(5)},
+                        "on_success": self.book.success_move(eff), "sources": th.sources})
+        return {"policies": out,
+                "rules": [asdict(r) for r in self.switching.rules],
+                "envelope": asdict(self.switching.envelope),
+                "experiments": [asdict(e) for e in self.experiments]}
+
+    def settings_view(self, db) -> dict:
+        return {s.key: {"value": s.value, "author": s.author, "updated_at": s.updated_at.isoformat()}
+                for s in db.scalars(select(Setting)).all()}
+
+    def recent_events(self, db, limit: int = 100) -> list[dict]:
+        rows = db.scalars(select(Event).order_by(Event.id.desc()).limit(limit)).all()
+        return [{"id": e.id, "ts": e.ts.isoformat(), "learner_id": e.learner_id, "type": e.type,
+                 "exercise_id": e.exercise_id, "data": e.data} for e in rows]

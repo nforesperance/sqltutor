@@ -1,0 +1,291 @@
+# Practice exercises on the `boutique` dataset. Reference solutions are in Oracle SQL.
+# Rule checked by tests: `ordered: true` iff the prompt asks for an order.
+
+# ---------------------------------------------------------------- U1
+- id: P1
+  unit: U1
+  kcs: [select, order]
+  dataset: boutique
+  ordered: true
+  starter: "SELECT ...\nFROM client\n"
+  prompt:
+    fr: "Donnez le nom et la ville de tous les clients, triés par nom."
+    en: "List the name and city of every client, sorted by name."
+  solution: "SELECT nom, ville FROM client ORDER BY nom"
+
+- id: P2
+  unit: U1
+  kcs: [where, order]
+  dataset: boutique
+  ordered: true
+  prompt:
+    fr: "Donnez le nom des clients dont la ville est 'Montreal', par ordre alphabétique."
+    en: "List the names of the clients whose city is 'Montreal', in alphabetical order."
+  solution: "SELECT nom FROM client WHERE ville = 'Montreal' ORDER BY nom"
+
+- id: P3
+  unit: U1
+  kcs: [where, order]
+  dataset: boutique
+  ordered: true
+  prompt:
+    fr: "Donnez le nom et le prix des produits qui coûtent entre 10 et 50 (bornes incluses), du moins cher au plus cher."
+    en: "List the name and price of the products costing between 10 and 50 (inclusive), from cheapest to most expensive."
+  solution: "SELECT nom, prix FROM produit WHERE prix BETWEEN 10 AND 50 ORDER BY prix"
+
+- id: P4
+  unit: U1
+  kcs: [where, order]
+  dataset: boutique
+  ordered: true
+  difficulty: 2
+  prompt:
+    fr: "Donnez l'identifiant et la date des commandes livrées (statut 'livree') passées à partir du 10 septembre 2026, par date."
+    en: "List the id and date of the delivered orders (status 'livree') placed on or after 10 September 2026, by date."
+  solution: "SELECT id, date_cmd FROM commande WHERE statut = 'livree' AND date_cmd >= DATE '2026-09-10' ORDER BY date_cmd"
+
+- id: P5
+  unit: U1
+  kcs: [distinct, nulls, order]
+  dataset: boutique
+  ordered: true
+  prompt:
+    fr: "Donnez, sans répétition, les villes où habitent des clients, par ordre alphabétique. Ignorez les clients dont la ville n'est pas renseignée."
+    en: "List, without repetition, the cities where clients live, in alphabetical order. Ignore clients whose city is missing."
+  solution: "SELECT DISTINCT ville FROM client WHERE ville IS NOT NULL ORDER BY ville"
+
+- id: P6
+  unit: U1
+  kcs: [nulls]
+  dataset: boutique
+  prompt:
+    fr: "Donnez le nom des clients dont la ville n'est pas renseignée."
+    en: "List the names of the clients whose city is missing."
+  solution: "SELECT nom FROM client WHERE ville IS NULL"
+
+- id: P7
+  unit: U1
+  kcs: [nulls, select, order]
+  dataset: boutique
+  ordered: true
+  difficulty: 2
+  prompt:
+    fr: "Donnez le nom de chaque produit et sa catégorie, en affichant 'aucune' lorsque la catégorie est absente. Triez par nom de produit."
+    en: "List each product's name and category, showing 'aucune' when the category is missing. Sort by product name."
+  solution: "SELECT nom, NVL(categorie, 'aucune') FROM produit ORDER BY nom"
+
+# ---------------------------------------------------------------- U2
+- id: A1
+  unit: U2
+  kcs: [aggregate]
+  dataset: boutique
+  prompt:
+    fr: "Combien de commandes ont été passées au total ?"
+    en: "How many orders have been placed in total?"
+  solution: "SELECT COUNT(*) FROM commande"
+
+- id: A2
+  unit: U2
+  kcs: [aggregate]
+  dataset: boutique
+  prompt:
+    fr: "Donnez le prix moyen des produits, arrondi à 2 décimales."
+    en: "Give the average product price, rounded to 2 decimals."
+  solution: "SELECT ROUND(AVG(prix), 2) FROM produit"
+
+- id: A3
+  unit: U2
+  kcs: [aggregate, where]
+  dataset: boutique
+  prompt:
+    fr: "Combien de clients habitent à 'Montreal' ?"
+    en: "How many clients live in 'Montreal'?"
+  solution: "SELECT COUNT(*) FROM client WHERE ville = 'Montreal'"
+
+- id: G1
+  unit: U2
+  kcs: [group_by, order]
+  dataset: boutique
+  ordered: true
+  prompt:
+    fr: "Pour chaque statut de commande, donnez le nombre de commandes, par statut."
+    en: "For each order status, give the number of orders, by status."
+  solution: "SELECT statut, COUNT(*) FROM commande GROUP BY statut ORDER BY statut"
+
+- id: G2
+  unit: U2
+  kcs: [group_by, nulls, order]
+  dataset: boutique
+  ordered: true
+  difficulty: 2
+  prompt:
+    fr: "Pour chaque ville, donnez le nombre de clients, par ville. Les clients sans ville forment un groupe à part, affiché en dernier."
+    en: "For each city, give the number of clients, by city. Clients without a city form a separate group, shown last."
+  solution: "SELECT ville, COUNT(*) FROM client GROUP BY ville ORDER BY ville"
+
+- id: G3
+  unit: U2
+  kcs: [group_by, order]
+  dataset: boutique
+  ordered: true
+  prompt:
+    fr: "Pour chaque produit (identifiant), donnez la quantité totale commandée, par identifiant de produit."
+    en: "For each product (id), give the total quantity ordered, by product id."
+  solution: "SELECT produit_id, SUM(quantite) FROM ligne GROUP BY produit_id ORDER BY produit_id"
+
+- id: G4
+  unit: U2
+  kcs: [group_by, aggregate, order]
+  dataset: boutique
+  ordered: true
+  difficulty: 2
+  prompt:
+    fr: "Pour chaque client (identifiant), donnez son nombre de commandes et la date de sa commande la plus récente, par identifiant de client."
+    en: "For each client (id), give their number of orders and the date of their most recent order, by client id."
+  solution: "SELECT client_id, COUNT(*), MAX(date_cmd) FROM commande GROUP BY client_id ORDER BY client_id"
+
+- id: H1
+  unit: U2
+  kcs: [having, group_by, order]
+  dataset: boutique
+  ordered: true
+  prompt:
+    fr: "Donnez l'identifiant des produits dont la quantité totale commandée est d'au moins 5, avec cette quantité, par identifiant."
+    en: "List the ids of the products whose total ordered quantity is at least 5, with that quantity, by id."
+  solution: "SELECT produit_id, SUM(quantite) FROM ligne GROUP BY produit_id HAVING SUM(quantite) >= 5 ORDER BY produit_id"
+
+- id: H2
+  unit: U2
+  kcs: [having, where, group_by, order]
+  dataset: boutique
+  ordered: true
+  difficulty: 3
+  prompt:
+    fr: "Donnez l'identifiant des clients ayant au moins deux commandes, sans compter les commandes annulées (statut 'annulee'), avec ce nombre, par identifiant."
+    en: "List the ids of the clients with at least two orders, not counting cancelled orders (status 'annulee'), with that number, by id."
+  solution: "SELECT client_id, COUNT(*) FROM commande WHERE statut <> 'annulee' GROUP BY client_id HAVING COUNT(*) >= 2 ORDER BY client_id"
+
+# ---------------------------------------------------------------- U3
+- id: J1
+  unit: U3
+  kcs: [inner_join, order]
+  dataset: boutique
+  ordered: true
+  prompt:
+    fr: "Donnez le nom du client et la date de chacune de ses commandes, par nom puis par date."
+    en: "List the client's name and the date of each of their orders, by name then by date."
+  solution: "SELECT c.nom, k.date_cmd FROM client c JOIN commande k ON k.client_id = c.id ORDER BY c.nom, k.date_cmd"
+
+- id: J2
+  unit: U3
+  kcs: [inner_join, where, order]
+  dataset: boutique
+  ordered: true
+  prompt:
+    fr: "Donnez le nom des produits de la commande 4, par nom."
+    en: "List the names of the products in order 4, by name."
+  solution: "SELECT p.nom FROM ligne l JOIN produit p ON p.id = l.produit_id WHERE l.commande_id = 4 ORDER BY p.nom"
+
+- id: J3
+  unit: U3
+  kcs: [inner_join, aggregate]
+  dataset: boutique
+  difficulty: 2
+  prompt:
+    fr: "Donnez le montant total (quantité × prix) de la commande 1."
+    en: "Give the total amount (quantity × price) of order 1."
+  solution: "SELECT SUM(l.quantite * p.prix) FROM ligne l JOIN produit p ON p.id = l.produit_id WHERE l.commande_id = 1"
+
+- id: J4
+  unit: U3
+  kcs: [inner_join, group_by, where, order]
+  dataset: boutique
+  ordered: true
+  difficulty: 3
+  prompt:
+    fr: "Pour chaque client ayant au moins une commande livrée (statut 'livree'), donnez son nom et le montant total de ses commandes livrées, par nom."
+    en: "For each client with at least one delivered order (status 'livree'), give their name and the total amount of their delivered orders, by name."
+  solution: >-
+    SELECT c.nom, SUM(l.quantite * p.prix)
+    FROM client c JOIN commande k ON k.client_id = c.id
+    JOIN ligne l ON l.commande_id = k.id JOIN produit p ON p.id = l.produit_id
+    WHERE k.statut = 'livree' GROUP BY c.nom ORDER BY c.nom
+
+- id: J5
+  unit: U3
+  kcs: [inner_join, distinct, where, order]
+  dataset: boutique
+  ordered: true
+  difficulty: 3
+  prompt:
+    fr: "Donnez, sans répétition, le nom des clients ayant commandé au moins un produit de la catégorie 'peripherique', par nom."
+    en: "List, without repetition, the names of the clients who ordered at least one product of category 'peripherique', by name."
+  solution: >-
+    SELECT DISTINCT c.nom FROM client c JOIN commande k ON k.client_id = c.id
+    JOIN ligne l ON l.commande_id = k.id JOIN produit p ON p.id = l.produit_id
+    WHERE p.categorie = 'peripherique' ORDER BY c.nom
+
+- id: L1
+  unit: U3
+  kcs: [outer_join, order]
+  dataset: boutique
+  ordered: true
+  prompt:
+    fr: "Donnez le nom de tous les clients et l'identifiant de chacune de leurs commandes ; les clients sans commande apparaissent quand même. Triez par nom puis par identifiant de commande."
+    en: "List every client's name and the id of each of their orders; clients without orders still appear. Sort by name then by order id."
+  solution: "SELECT c.nom, k.id FROM client c LEFT JOIN commande k ON k.client_id = c.id ORDER BY c.nom, k.id"
+
+- id: L2
+  unit: U3
+  kcs: [outer_join, group_by, order]
+  dataset: boutique
+  ordered: true
+  difficulty: 3
+  prompt:
+    fr: "Pour chaque client, donnez son nom et son nombre de commandes annulées (statut 'annulee') ; les clients sans commande annulée apparaissent avec 0. Triez par nom."
+    en: "For each client, give their name and number of cancelled orders (status 'annulee'); clients without cancelled orders appear with 0. Sort by name."
+  solution: "SELECT c.nom, COUNT(k.id) FROM client c LEFT JOIN commande k ON k.client_id = c.id AND k.statut = 'annulee' GROUP BY c.nom ORDER BY c.nom"
+
+- id: L3
+  unit: U3
+  kcs: [outer_join, nulls]
+  dataset: boutique
+  difficulty: 2
+  prompt:
+    fr: "Donnez le nom des produits qui n'ont jamais été commandés."
+    en: "List the names of the products that have never been ordered."
+  solution: "SELECT p.nom FROM produit p LEFT JOIN ligne l ON l.produit_id = p.id WHERE l.produit_id IS NULL"
+
+# ---------------------------------------------------------------- U4
+- id: S1
+  unit: U4
+  kcs: [subquery, order]
+  dataset: boutique
+  ordered: true
+  difficulty: 2
+  prompt:
+    fr: "Donnez le nom des clients qui n'ont aucune commande annulée (statut 'annulee'), par nom."
+    en: "List the names of the clients who have no cancelled order (status 'annulee'), by name."
+  solution: "SELECT nom FROM client WHERE id NOT IN (SELECT client_id FROM commande WHERE statut = 'annulee') ORDER BY nom"
+
+- id: S2
+  unit: U4
+  kcs: [subquery, aggregate, order]
+  dataset: boutique
+  ordered: true
+  difficulty: 2
+  prompt:
+    fr: "Donnez le nom et le prix des produits plus chers que le prix moyen des produits, du plus cher au moins cher."
+    en: "List the name and price of the products more expensive than the average product price, from most to least expensive."
+  solution: "SELECT nom, prix FROM produit WHERE prix > (SELECT AVG(prix) FROM produit) ORDER BY prix DESC"
+
+- id: S3
+  unit: U4
+  kcs: [subquery, inner_join, order]
+  dataset: boutique
+  ordered: true
+  difficulty: 3
+  prompt:
+    fr: "Donnez le nom des clients ayant passé la commande la plus récente de la boutique (s'il y en a plusieurs, toutes), par nom."
+    en: "List the names of the clients who placed the shop's most recent order (all of them if there are several), by name."
+  solution: "SELECT c.nom FROM client c JOIN commande k ON k.client_id = c.id WHERE k.date_cmd = (SELECT MAX(date_cmd) FROM commande) ORDER BY c.nom"

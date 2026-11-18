@@ -1,0 +1,15 @@
+id: productive_failure
+name: {fr: "Échec productif", en: "Productive failure"}
+sources:
+  - "Kapur, M. (2008). Productive failure. Cognition and Instruction, 26(3), 379-424."
+  - "Kapur, M. (2016). Examining productive failure, productive success, unproductive failure, and unproductive success in learning. Educational Psychologist, 51(2), 289-299."
+summary: {en: "Generating and exploring solutions before receiving instruction prepares learners to understand the canonical solution."}
+principles:
+  - {text: "Let learners generate solutions before any instruction."}
+  - {text: "Withhold the canonical solution; help learners compare and contrast their attempts."}
+  - {text: "Consolidate afterwards: ask learners to explain what made the working solution work."}
+style: {en: "Hold back. Encourage attempts, ask the student to compare their result with the expected one, and never give the rule unless the ladder reaches it."}
+moves: {0: encourage_attempt, 1: prompt_compare, 2: socratic_question, 3: state_rule, 4: completion_problem}
+on_success: self_explain
+defaults: {initiative: reactive, proactive_after_failures: 0, help_gate_attempts: 1, start_level: 0, max_level: 3, level_rule: escalate, feedback_detail: outcome}
+avoid: ["Giving the rule or the solution before the learner has tried.", "Correcting the query for the learner."]

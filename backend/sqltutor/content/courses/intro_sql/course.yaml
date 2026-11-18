@@ -1,0 +1,26 @@
+id: intro-sql
+title: {fr: "Introduction à SQL (Oracle)", en: "Introduction to SQL (Oracle)"}
+dialect: oracle
+languages: [fr, en]
+show_expected: true
+default_policy: base
+bkt: {p_init: 0.2, p_learn: 0.15, p_guess: 0.2, p_slip: 0.1}
+
+kcs:
+  - {id: select,     name: {fr: "Projection (SELECT)", en: "Projection (SELECT)"}}
+  - {id: where,      name: {fr: "Filtrage (WHERE)", en: "Filtering (WHERE)"}, prereqs: [select]}
+  - {id: order,      name: {fr: "Tri (ORDER BY)", en: "Sorting (ORDER BY)"}, prereqs: [select]}
+  - {id: distinct,   name: {fr: "Doublons (DISTINCT)", en: "Duplicates (DISTINCT)"}, prereqs: [select]}
+  - {id: nulls,       name: {fr: "Valeurs absentes (NULL)", en: "Missing values (NULL)"}, prereqs: [where]}
+  - {id: aggregate,  name: {fr: "Fonctions d'agrégation", en: "Aggregate functions"}, prereqs: [select]}
+  - {id: group_by,   name: {fr: "Regroupement (GROUP BY)", en: "Grouping (GROUP BY)"}, prereqs: [aggregate]}
+  - {id: having,     name: {fr: "Filtrage de groupes (HAVING)", en: "Group filtering (HAVING)"}, prereqs: [group_by, where]}
+  - {id: inner_join, name: {fr: "Jointure interne", en: "Inner join"}, prereqs: [where]}
+  - {id: outer_join, name: {fr: "Jointure externe", en: "Outer join"}, prereqs: [inner_join, nulls]}
+  - {id: subquery,   name: {fr: "Sous-requêtes", en: "Subqueries"}, prereqs: [where, aggregate]}
+
+units:
+  - {id: U1, title: {fr: "Projection, filtrage et tri", en: "Projection, filtering and sorting"}}
+  - {id: U2, title: {fr: "Agrégation et regroupement", en: "Aggregation and grouping"}}
+  - {id: U3, title: {fr: "Jointures", en: "Joins"}}
+  - {id: U4, title: {fr: "Sous-requêtes", en: "Subqueries"}}

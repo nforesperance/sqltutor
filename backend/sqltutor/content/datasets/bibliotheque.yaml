@@ -1,0 +1,50 @@
+# Assessment-only dataset, so pre/post items never reuse practice data.
+id: bibliotheque
+title: {fr: "Bibliothèque", en: "Library"}
+tables:
+  - name: membre
+    columns:
+      - {name: id, type: int, pk: true, nullable: false}
+      - {name: nom, type: text, size: 40, nullable: false}
+      - {name: ville, type: text, size: 40}
+    rows:
+      - [1, Ana, Montreal]
+      - [2, Ben, Quebec]
+      - [3, Cleo, Montreal]
+      - [4, Dan, Laval]
+      - [5, Eli, Quebec]
+      - [6, Fay, null]
+  - name: livre
+    columns:
+      - {name: id, type: int, pk: true, nullable: false}
+      - {name: titre, type: text, size: 60, nullable: false}
+      - {name: auteur, type: text, size: 40, nullable: false}
+      - {name: genre, type: text, size: 20}
+      - {name: annee, type: int, nullable: false}
+    rows:
+      - [1, Le Petit Prince, Saint-Exupery, conte, 1943]
+      - [2, Les Miserables, Hugo, roman, 1862]
+      - [3, Notre-Dame de Paris, Hugo, roman, 1831]
+      - [4, Bonheur d'occasion, Roy, roman, 1945]
+      - [5, Kamouraska, Hebert, roman, 1970]
+      - [6, Les Fleurs du mal, Baudelaire, poesie, 1857]
+      - [7, Maria Chapdelaine, Hemon, null, 1913]
+      - [8, Le Survenant, Guevremont, roman, 1945]
+  - name: emprunt
+    columns:
+      - {name: id, type: int, pk: true, nullable: false}
+      - {name: membre_id, type: int, nullable: false, references: membre.id}
+      - {name: livre_id, type: int, nullable: false, references: livre.id}
+      - {name: date_emprunt, type: date, nullable: false}
+      - {name: date_retour, type: date}
+    rows:
+      - [1, 1, 2, "2026-09-02", "2026-09-16"]
+      - [2, 1, 6, "2026-09-05", null]
+      - [3, 2, 2, "2026-09-03", "2026-09-20"]
+      - [4, 3, 1, "2026-09-07", "2026-09-14"]
+      - [5, 3, 4, "2026-09-10", null]
+      - [6, 4, 5, "2026-09-11", "2026-09-25"]
+      - [7, 2, 3, "2026-09-12", null]
+      - [8, 5, 2, "2026-09-15", "2026-09-29"]
+      - [9, 1, 8, "2026-09-18", null]
+      - [10, 3, 6, "2026-09-20", "2026-10-01"]
