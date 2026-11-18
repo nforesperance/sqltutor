@@ -1,0 +1,715 @@
+<title>SQL Tutor Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+/* Layout: one reading column for prose (~68ch), figures break out to the full content width (1180px);
+   each figure is a working surface (zoom, pan, expand), the prose around it says what to look for. */
+:root {
+  --paper: #f3f5f6; --surface: #ffffff; --surface-2: #eceff2; --store: #e9f0f4;
+  --ink: #16202a; --muted: #566372; --line: #c9d2da; --edge: #3a4856; --edge-soft: #7b8896;
+  --accent: #0a7563; --accent-bg: #e1f2ee;
+  --f-head: "IBM Plex Sans Condensed", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0e1317; --surface: #151c22; --surface-2: #1b242c; --store: #172129;
+    --ink: #e2e7eb; --muted: #9aa6b1; --line: #2c3843; --edge: #b9c4ce; --edge-soft: #7d8a96;
+    --accent: #3fc3a5; --accent-bg: #10302a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0e1317; --surface: #151c22; --surface-2: #1b242c; --store: #172129;
+  --ink: #e2e7eb; --muted: #9aa6b1; --line: #2c3843; --edge: #b9c4ce; --edge-soft: #7d8a96;
+  --accent: #3fc3a5; --accent-bg: #10302a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font: 15px/1.6 var(--f-body); margin: 0; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.prose { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--f-head); font-weight: 600; text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: 34px; letter-spacing: -0.01em; }
+h2 { font-size: 24px; }
+h3 { font-size: 17px; font-family: var(--f-body); }
+p { margin: 0; }
+code, .mono { font-family: var(--f-mono); font-size: 0.9em; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { display: grid; gap: 14px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 17px; color: var(--ink); max-width: 68ch; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+nav.toc a { color: var(--muted); text-decoration: none; border-bottom: 1px solid transparent; }
+nav.toc a:hover { color: var(--ink); border-bottom-color: var(--line); }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 12px/1 var(--f-mono); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--surface); color: var(--muted); }
+.chip b { color: var(--ink); font-weight: 500; }
+
+section { display: grid; gap: 18px; padding-block: 44px 8px; }
+section > .head { display: grid; gap: 8px; }
+.num { font: 500 13px/1 var(--f-mono); color: var(--accent); }
+
+/* figures */
+figure.fig { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  display: grid; grid-template-rows: auto 1fr auto; min-width: 0; }
+.figbar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.figbar .label { font: 500 12px/1 var(--f-mono); color: var(--muted); margin-right: auto; }
+.figbar button { font: 500 13px/1 var(--f-body); color: var(--ink); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 4px; min-width: 32px; height: 28px; padding: 0 8px; cursor: pointer; }
+.figbar button:hover { border-color: var(--edge-soft); }
+.stage { overflow: hidden; cursor: grab; touch-action: none; min-height: 0; }
+.stage:active { cursor: grabbing; }
+.stage svg { display: block; width: 100%; height: auto; user-select: none; }
+figcaption { padding: 10px 14px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.hint { font-size: 12px; color: var(--muted); }
+figure.fig.max { position: fixed; z-index: 20; inset: 0; border-radius: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+figure.fig.max .stage { max-width: none !important; }
+figure.fig.max .stage svg { height: 100%; }
+body.locked { overflow: hidden; }
+
+/* diagram vocabulary (shared with the standalone SVGs) */
+.fig svg .box { fill: var(--surface); stroke: var(--edge); stroke-width: 1.2; }
+.fig svg .box.ext { fill: var(--surface-2); stroke-dasharray: 5 4; }
+.fig svg .box.store { fill: var(--store); }
+.fig svg .box.person { fill: var(--surface-2); }
+.fig svg .box.hot { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 2; }
+.fig svg .frame { fill: none; stroke: var(--edge-soft); stroke-width: 1.2; stroke-dasharray: 3 4; }
+.fig svg .t { font: 13px var(--f-body); fill: var(--ink); }
+.fig svg .t.s { font-size: 11px; fill: var(--muted); }
+.fig svg .t.b { font-weight: 600; }
+.fig svg .t.b.s { fill: var(--ink); }
+.fig svg .t.m { font: 500 11px var(--f-mono); fill: var(--ink); }
+.fig svg .e { stroke: var(--edge); stroke-width: 1.3; fill: none; }
+.fig svg .e.d { stroke: var(--edge-soft); stroke-dasharray: 4 3; }
+.fig svg .e.hot { stroke: var(--accent); stroke-width: 2; }
+.fig svg .ah { fill: var(--edge); }
+.fig svg .ahm { fill: var(--edge-soft); }
+.fig svg .ahh { fill: var(--accent); }
+
+ul.notice { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 76ch; }
+ul.notice li::marker { color: var(--accent); }
+
+/* tables */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 12px/1.3 var(--f-body); color: var(--muted); background: var(--surface-2); white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+td.mv { font-family: var(--f-mono); font-size: 12px; }
+td.lv0 { color: var(--muted); }
+td.lv4 { color: var(--accent); }
+.ladder { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line);
+  border-radius: 6px; overflow: hidden; background: var(--surface); }
+.ladder div { padding: 10px 12px; border-right: 1px solid var(--line); display: grid; gap: 4px; align-content: start; }
+.ladder div:last-child { border-right: none; }
+.ladder .n { font: 600 20px/1 var(--f-mono); }
+.ladder div:nth-child(5) .n { color: var(--accent); }
+.ladder .d { font-size: 13px; color: var(--muted); }
+@media (max-width: 720px) {
+  h1 { font-size: 28px; }
+  .ladder { grid-template-columns: 1fr; }
+  .ladder div { border-right: none; border-bottom: 1px solid var(--line); }
+}
+details { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+details > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; }
+details > .tablewrap { border: none; border-top: 1px solid var(--line); border-radius: 0; }
+footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) { .figbar button { transition: border-color .15s; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">SQL Tutor · architecture · 2026-11-18 · 4ed92ce</div>
+    <h1>How the SQL tutor works</h1>
+    <p class="lede">One process serves learners and teachers. It runs each query on an Oracle-faithful engine, grades it
+      against the reference run on the same engine, names the beginner error, updates the learner model, and lets a
+      theory-specific policy decide how much help to give. The LLM only words that decision, and every action lands
+      in an append-only log.</p>
+    <div class="facts">
+      <span class="chip"><b>27</b> exercises</span>
+      <span class="chip"><b>11</b> knowledge components</span>
+      <span class="chip"><b>10</b> theory packs</span>
+      <span class="chip"><b>14</b> policies</span>
+      <span class="chip"><b>28</b> event types</span>
+      <span class="chip"><b>26</b> API routes</span>
+    </div>
+    <nav class="toc" aria-label="Sections">
+      <a href="#system">System map</a><a href="#submission">One submission</a><a href="#turn">A tutor turn</a>
+      <a href="#policy">Which policy applies</a><a href="#ladder">Help ladder and theories</a>
+      <a href="#deployment">Deployment</a><a href="#reference">Reference</a>
+    </nav>
+  </header>
+
+  <section id="system">
+    <div class="head prose"><span class="num">1</span><h2>Who talks to whom</h2>
+      <p>Everything goes through one runtime. It calls out to only two kinds of system, an Oracle database and an
+        optional LLM, and every action it takes is written to the event log, from which the research export is rebuilt.</p></div>
+    <figure class="fig" data-fig="system">
+      <div class="figbar"><span class="label">01-system.svg</span>
+        <button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="in" aria-label="Zoom in">+</button>
+        <button type="button" data-z="reset">Fit</button><button type="button" data-z="max">Expand</button></div>
+      <div class="stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1170 600" role="img" aria-label="Learners and teachers reach one runtime process; it calls out only to an Oracle database and an optional LLM, and writes every action to an append-only event log from which the research export is rebuilt.">
+  <defs>
+    <marker id="d1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="d1h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker>
+  </defs>
+
+  <!-- people -->
+  <rect class="box person" x="20" y="60" width="130" height="60" rx="30"/>
+  <text class="t b" x="85" y="86" text-anchor="middle">Learner</text>
+  <text class="t s" x="85" y="104" text-anchor="middle">browser</text>
+  <rect class="box person" x="20" y="300" width="130" height="60" rx="30"/>
+  <text class="t b" x="85" y="326" text-anchor="middle">Teacher</text>
+  <text class="t s" x="85" y="344" text-anchor="middle">browser</text>
+
+  <!-- clients -->
+  <rect class="box" x="190" y="50" width="170" height="80" rx="8"/>
+  <text class="t b" x="275" y="76" text-anchor="middle">Learner app</text>
+  <text class="t s" x="275" y="94" text-anchor="middle">editor · results · chat</text>
+  <text class="t s" x="275" y="110" text-anchor="middle">React + CodeMirror</text>
+  <rect class="box" x="190" y="290" width="170" height="80" rx="8"/>
+  <text class="t b" x="275" y="316" text-anchor="middle">Teacher console</text>
+  <text class="t s" x="275" y="334" text-anchor="middle">cohort · policies · bounds</text>
+  <text class="t s" x="275" y="350" text-anchor="middle">codes · log · export</text>
+  <line class="e" x1="150" y1="90" x2="188" y2="90" marker-end="url(#d1a)"/>
+  <line class="e" x1="150" y1="330" x2="188" y2="330" marker-end="url(#d1a)"/>
+
+  <!-- runtime -->
+  <rect class="frame" x="470" y="30" width="320" height="430" rx="12"/>
+  <text class="t b" x="486" y="54">Runtime</text>
+  <text class="t s" x="546" y="54">FastAPI · one process</text>
+
+  <rect class="box" x="490" y="80" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="98" text-anchor="middle">Routes + auth</text>
+  <text class="t s" x="630" y="114" text-anchor="middle">tokens, participant codes</text>
+  <rect class="box" x="490" y="134" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="152" text-anchor="middle">Sandbox</text>
+  <text class="t s" x="630" y="168" text-anchor="middle">SQLite emulating Oracle, or Oracle</text>
+  <rect class="box" x="490" y="188" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="206" text-anchor="middle">Grading + diagnosis</text>
+  <text class="t s" x="630" y="222" text-anchor="middle">reference run on the same engine</text>
+  <rect class="box" x="490" y="242" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="260" text-anchor="middle">Learner model</text>
+  <text class="t s" x="630" y="276" text-anchor="middle">BKT per knowledge component</text>
+  <rect class="box" x="490" y="296" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="314" text-anchor="middle">Policy resolution</text>
+  <text class="t s" x="630" y="330" text-anchor="middle">experiments · rules · teacher · default</text>
+  <rect class="box hot" x="490" y="350" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="368" text-anchor="middle">Decide → render → check</text>
+  <text class="t s" x="630" y="384" text-anchor="middle">move and level chosen outside the LLM</text>
+  <rect class="box" x="490" y="404" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="422" text-anchor="middle">Event logger</text>
+  <text class="t s" x="630" y="438" text-anchor="middle">every action, append-only</text>
+
+  <!-- client <-> runtime -->
+  <line class="e" x1="360" y1="78" x2="468" y2="78" marker-end="url(#d1a)"/>
+  <text class="t s" x="414" y="71" text-anchor="middle">requests</text>
+  <line class="e" x1="468" y1="104" x2="362" y2="104" marker-end="url(#d1a)"/>
+  <text class="t s" x="414" y="119" text-anchor="middle">replies</text>
+  <line class="e" x1="360" y1="318" x2="468" y2="318" marker-end="url(#d1a)"/>
+  <text class="t s" x="414" y="311" text-anchor="middle">settings</text>
+  <line class="e" x1="468" y1="344" x2="362" y2="344" marker-end="url(#d1a)"/>
+  <text class="t s" x="414" y="359" text-anchor="middle">cohort, export</text>
+
+  <!-- external systems -->
+  <rect class="box ext" x="850" y="124" width="290" height="62" rx="8"/>
+  <text class="t b" x="995" y="150" text-anchor="middle">Oracle Database</text>
+  <text class="t s" x="995" y="168" text-anchor="middle">course server, or a learner's own</text>
+  <line class="e" x1="770" y1="148" x2="848" y2="148" marker-end="url(#d1a)"/>
+  <text class="t s" x="809" y="141" text-anchor="middle">query</text>
+  <line class="e" x1="848" y1="162" x2="772" y2="162" marker-end="url(#d1a)"/>
+  <text class="t s" x="809" y="177" text-anchor="middle">rows / ORA-</text>
+
+  <rect class="box ext" x="850" y="340" width="290" height="62" rx="8"/>
+  <text class="t b" x="995" y="366" text-anchor="middle">LLM endpoint (optional)</text>
+  <text class="t s" x="995" y="384" text-anchor="middle">any OpenAI-compatible API</text>
+  <line class="e" x1="770" y1="364" x2="848" y2="364" marker-end="url(#d1a)"/>
+  <text class="t s" x="809" y="357" text-anchor="middle">decision</text>
+  <line class="e" x1="848" y1="378" x2="772" y2="378" marker-end="url(#d1a)"/>
+  <text class="t s" x="809" y="393" text-anchor="middle">draft</text>
+
+  <!-- stores -->
+  <rect class="box store" x="450" y="500" width="170" height="72" rx="8"/>
+  <text class="t b" x="535" y="522" text-anchor="middle">Course content</text>
+  <text class="t s" x="535" y="540" text-anchor="middle">datasets · exercises · forms</text>
+  <text class="t s" x="535" y="556" text-anchor="middle">theories · policies · rules</text>
+  <line class="e" x1="535" y1="500" x2="535" y2="463" marker-end="url(#d1a)"/>
+  <text class="t s" x="527" y="486" text-anchor="end">read at start</text>
+
+  <rect class="box store" x="640" y="500" width="170" height="72" rx="8"/>
+  <text class="t b" x="725" y="522" text-anchor="middle">App database</text>
+  <text class="t s" x="725" y="540" text-anchor="middle">Postgres · SQLite in dev</text>
+  <text class="t s" x="725" y="556" text-anchor="middle">events + state tables</text>
+  <line class="e hot" x1="725" y1="446" x2="725" y2="498" marker-end="url(#d1h)"/>
+  <text class="t s" x="733" y="476">append</text>
+
+  <rect class="box" x="850" y="500" width="130" height="72" rx="8"/>
+  <text class="t b" x="915" y="522" text-anchor="middle">Export</text>
+  <text class="t s" x="915" y="540" text-anchor="middle">CSV + events.jsonl</text>
+  <text class="t s" x="915" y="556" text-anchor="middle">rebuilt from the log</text>
+  <line class="e hot" x1="810" y1="536" x2="848" y2="536" marker-end="url(#d1h)"/>
+
+  <rect class="box person" x="1010" y="506" width="130" height="60" rx="30"/>
+  <text class="t b" x="1075" y="532" text-anchor="middle">Researcher</text>
+  <text class="t s" x="1075" y="550" text-anchor="middle">analysis</text>
+  <line class="e" x1="980" y1="536" x2="1008" y2="536" marker-end="url(#d1a)"/>
+</svg>
+</div>
+      <figcaption>Dashed boxes are outside the server. The green path is the record: logger, database, export.
+        <span class="hint">Drag to pan · Ctrl + scroll or the buttons to zoom · double-click to fit.</span></figcaption>
+    </figure>
+    <ul class="notice">
+      <li>Course content is read and validated once at start-up. An unknown KC, policy, move or rule fact stops the server before any learner sees it.</li>
+      <li>A learner's own Oracle is opened by the server, so it must be reachable from the server.</li>
+      <li>State tables (exercise state, mastery) are a cache. Analysis reads the log.</li>
+    </ul>
+  </section>
+
+  <section id="submission">
+    <div class="head prose"><span class="num">2</span><h2>One submission, step by step</h2>
+      <p>Each arrow names what one step hands to the next; the right column shows the event each step writes.
+        <em>Run</em> stops after step 1. Assessments stop after step 3, with no feedback and no help.</p></div>
+    <figure class="fig" data-fig="submission">
+      <div class="figbar"><span class="label">02-submission.svg</span>
+        <button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="in" aria-label="Zoom in">+</button>
+        <button type="button" data-z="reset">Fit</button><button type="button" data-z="max">Expand</button></div>
+      <div class="stage" style="max-width:760px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 990" role="img" aria-label="A submission passes through eight steps: execute, grade, diagnose, update the learner model, experiment window, switching rules, decide, render and check. Each arrow names the data passed on, and each step writes the event shown on the right.">
+  <defs>
+    <marker id="d2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="d2m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahm"/></marker>
+  </defs>
+
+  <rect class="box person" x="230" y="10" width="200" height="34" rx="17"/>
+  <text class="t b" x="330" y="32" text-anchor="middle">Submit (SQL text)</text>
+  <line class="e" x1="330" y1="44" x2="330" y2="58" marker-end="url(#d2a)"/>
+
+  <rect class="box" x="150" y="60" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="84" text-anchor="middle">1 · Execute</text>
+  <text class="t s" x="330" y="102" text-anchor="middle">parse as Oracle SQL, apply Oracle's rules,</text>
+  <text class="t s" x="330" y="118" text-anchor="middle">transpile, run on a read-only copy</text>
+  <line class="e" x1="330" y1="130" x2="330" y2="168" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="153" text-anchor="end">rows, or an ORA- error code</text>
+
+  <rect class="box" x="150" y="170" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="194" text-anchor="middle">2 · Grade</text>
+  <text class="t s" x="330" y="212" text-anchor="middle">run the reference on the same engine</text>
+  <text class="t s" x="330" y="228" text-anchor="middle">rows as a multiset; order only if asked</text>
+  <line class="e" x1="330" y1="240" x2="330" y2="278" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="263" text-anchor="end">missing and extra rows</text>
+
+  <rect class="box" x="150" y="280" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="304" text-anchor="middle">3 · Diagnose</text>
+  <text class="t s" x="330" y="322" text-anchor="middle">result difference + query structure</text>
+  <text class="t s" x="330" y="338" text-anchor="middle">→ the most likely beginner error</text>
+  <line class="e" x1="330" y1="350" x2="330" y2="388" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="373" text-anchor="end">finding: code, KC, clause</text>
+
+  <rect class="box" x="150" y="390" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="414" text-anchor="middle">4 · Update the learner model</text>
+  <text class="t s" x="330" y="432" text-anchor="middle">BKT; blame goes to the diagnosed KC</text>
+  <text class="t s" x="330" y="448" text-anchor="middle">no evidence after a completion problem</text>
+  <line class="e" x1="330" y1="460" x2="330" y2="498" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="483" text-anchor="end">mastery per KC</text>
+
+  <rect class="box" x="150" y="500" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="524" text-anchor="middle">5 · Experiment window</text>
+  <text class="t s" x="330" y="542" text-anchor="middle">open at a trigger and randomize the arm;</text>
+  <text class="t s" x="330" y="558" text-anchor="middle">close on recovery or after N submissions</text>
+  <line class="e" x1="330" y1="570" x2="330" y2="608" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="593" text-anchor="end">arm (may impose a policy)</text>
+
+  <rect class="box" x="150" y="610" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="634" text-anchor="middle">6 · Switching rules</text>
+  <text class="t s" x="330" y="652" text-anchor="middle">first rule that fires and passes</text>
+  <text class="t s" x="330" y="668" text-anchor="middle">the safety envelope</text>
+  <line class="e" x1="330" y1="680" x2="330" y2="718" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="703" text-anchor="end">policy in force</text>
+
+  <rect class="box hot" x="150" y="720" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="744" text-anchor="middle">7 · Decide</text>
+  <text class="t s" x="330" y="762" text-anchor="middle">speak or stay silent; move and level 0–4</text>
+  <text class="t s" x="330" y="778" text-anchor="middle">from the policy, capped by teacher bounds</text>
+  <line class="e" x1="330" y1="790" x2="330" y2="828" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="813" text-anchor="end">move + level</text>
+
+  <rect class="box" x="150" y="830" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="854" text-anchor="middle">8 · Render and check</text>
+  <text class="t s" x="330" y="872" text-anchor="middle">template or LLM; any SQL in the message</text>
+  <text class="t s" x="330" y="888" text-anchor="middle">is executed, and a leak is never sent</text>
+  <line class="e" x1="330" y1="900" x2="330" y2="938" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="923" text-anchor="end">tutor turn + feedback</text>
+
+  <rect class="box person" x="230" y="940" width="200" height="34" rx="17"/>
+  <text class="t b" x="330" y="962" text-anchor="middle">Reply to the learner</text>
+
+  <!-- event log -->
+  <rect class="box store" x="590" y="60" width="215" height="840" rx="8"/>
+  <text class="t b" x="697" y="84" text-anchor="middle">Event log</text>
+  <text class="t s" x="697" y="100" text-anchor="middle">append-only</text>
+
+  <path class="e" d="M512,62 H524 V458 H512"/>
+  <line class="e d" x1="524" y1="260" x2="588" y2="260" marker-end="url(#d2m)"/>
+  <text class="t m" x="602" y="258">SUBMIT</text>
+  <text class="t s" x="602" y="274">sql, comparison,</text>
+  <text class="t s" x="602" y="288">diagnosis, KC updates</text>
+
+  <line class="e d" x1="510" y1="535" x2="588" y2="535" marker-end="url(#d2m)"/>
+  <text class="t m" x="602" y="522">DECISION_POINT</text>
+  <text class="t m" x="602" y="537">RANDOMIZATION</text>
+  <text class="t m" x="602" y="552">WINDOW_END</text>
+
+  <line class="e d" x1="510" y1="645" x2="588" y2="645" marker-end="url(#d2m)"/>
+  <text class="t m" x="602" y="641">POLICY_SWITCH</text>
+  <text class="t m" x="602" y="656">SWITCH_BLOCKED</text>
+
+  <line class="e d" x1="510" y1="755" x2="588" y2="755" marker-end="url(#d2m)"/>
+  <text class="t m" x="602" y="751">TUTOR_SILENT</text>
+  <text class="t s" x="602" y="767">when nothing is said</text>
+
+  <line class="e d" x1="510" y1="865" x2="588" y2="865" marker-end="url(#d2m)"/>
+  <text class="t m" x="602" y="861">TUTOR_TURN</text>
+  <text class="t s" x="602" y="877">decision, markers, tokens</text>
+</svg>
+</div>
+      <figcaption>Step 7 is where the tutor's behaviour is decided, by code: the policy, the learner's state and the teacher's bounds.</figcaption>
+    </figure>
+    <div class="prose" style="display:grid;gap:10px">
+      <h3>Oracle errors raised on the SQLite engine</h3>
+      <div class="facts">
+        <span class="chip"><b>ORA-00937</b> not a single-group group function</span>
+        <span class="chip"><b>ORA-00979</b> not a GROUP BY expression</span>
+        <span class="chip"><b>ORA-00934</b> group function not allowed here</span>
+        <span class="chip"><b>ORA-00904</b> invalid identifier</span>
+        <span class="chip"><b>ORA-00918</b> column ambiguously defined</span>
+        <span class="chip"><b>ORA-00942</b> table or view does not exist</span>
+        <span class="chip"><b>ORA-01861</b> literal does not match format string</span>
+        <span class="chip"><b>ORA-00933</b> LIMIT is not Oracle</span>
+      </div>
+      <p class="hint">Each code is tested against Oracle 23ai, and all 39 reference solutions return identical rows on both engines.</p>
+    </div>
+  </section>
+
+  <section id="turn">
+    <div class="head prose"><span class="num">3</span><h2>A tutor turn: who decides what</h2>
+      <p>The policy fixes the move and the level. The LLM, when one is configured, writes the message around that
+        decision, and its draft is checked by running any SQL it contains. A draft that gives the answer away is
+        rewritten once, then replaced by the template.</p></div>
+    <figure class="fig" data-fig="turn">
+      <div class="figbar"><span class="label">03-tutor-turn.svg</span>
+        <button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="in" aria-label="Zoom in">+</button>
+        <button type="button" data-z="reset">Fit</button><button type="button" data-z="max">Expand</button></div>
+      <div class="stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 370" role="img" aria-label="Five triggers lead to one decision made from the policy, the learner state and the teacher bounds. The decision either refuses help or fixes a move and a level; the LLM, or a template, writes the message; markers execute any SQL in it and check the level; a failing draft is regenerated once, then replaced by the template.">
+  <defs>
+    <marker id="d3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+  </defs>
+
+  <!-- triggers -->
+  <rect class="box person" x="20" y="50" width="180" height="32" rx="16"/>
+  <text class="t" x="110" y="71" text-anchor="middle">Help button</text>
+  <rect class="box person" x="20" y="92" width="180" height="32" rx="16"/>
+  <text class="t" x="110" y="113" text-anchor="middle">Chat message</text>
+  <rect class="box person" x="20" y="134" width="180" height="32" rx="16"/>
+  <text class="t" x="110" y="155" text-anchor="middle">Wrong submit</text>
+  <rect class="box person" x="20" y="176" width="180" height="32" rx="16"/>
+  <text class="t" x="110" y="197" text-anchor="middle">Correct submit</text>
+  <rect class="box person" x="20" y="218" width="180" height="32" rx="16"/>
+  <text class="t" x="110" y="239" text-anchor="middle">Decision point</text>
+  <path class="e" d="M200,66 H222 M200,108 H222 M200,150 H222 M200,192 H222 M200,234 H222 M222,66 V234"/>
+  <line class="e" x1="222" y1="150" x2="248" y2="150" marker-end="url(#d3a)"/>
+
+  <!-- decision -->
+  <rect class="box hot" x="250" y="95" width="210" height="110" rx="8"/>
+  <text class="t b" x="355" y="121" text-anchor="middle">Decision</text>
+  <text class="t s" x="355" y="141" text-anchor="middle">policy parameters</text>
+  <text class="t s" x="355" y="157" text-anchor="middle">+ learner state</text>
+  <text class="t s" x="355" y="173" text-anchor="middle">+ teacher bounds</text>
+  <text class="t b s" x="355" y="193" text-anchor="middle">→ move, level 0–4</text>
+
+  <line class="e" x1="355" y1="205" x2="355" y2="268" marker-end="url(#d3a)"/>
+  <text class="t s" x="363" y="240">help refused</text>
+  <rect class="box person" x="250" y="270" width="210" height="40" rx="20"/>
+  <text class="t" x="355" y="295" text-anchor="middle">Reason shown to the learner</text>
+
+  <!-- branch -->
+  <path class="e" d="M460,150 H500 V95 H558" marker-end="url(#d3a)"/>
+  <text class="t s" x="529" y="87" text-anchor="middle">LLM on</text>
+  <path class="e" d="M500,150 V255 H558" marker-end="url(#d3a)"/>
+  <text class="t s" x="529" y="247" text-anchor="middle">no LLM</text>
+
+  <rect class="box ext" x="560" y="50" width="240" height="90" rx="8"/>
+  <text class="t b" x="680" y="74" text-anchor="middle">LLM writes the message</text>
+  <text class="t s" x="680" y="94" text-anchor="middle">system: theory style, principles</text>
+  <text class="t s" x="680" y="110" text-anchor="middle">last message: context + decision</text>
+  <text class="t s" x="680" y="126" text-anchor="middle">(information arm: learner state)</text>
+
+  <rect class="box" x="560" y="220" width="240" height="70" rx="8"/>
+  <text class="t b" x="680" y="246" text-anchor="middle">Template</text>
+  <text class="t s" x="680" y="264" text-anchor="middle">finding texts for that level</text>
+  <text class="t s" x="680" y="280" text-anchor="middle">tested to pass the markers</text>
+
+  <!-- markers -->
+  <path class="e" d="M800,95 H825 V140 H848" marker-end="url(#d3a)"/>
+  <path class="e" d="M800,255 H825 V210 H848" marker-end="url(#d3a)"/>
+  <rect class="box" x="850" y="110" width="170" height="130" rx="8"/>
+  <text class="t b" x="935" y="134" text-anchor="middle">Markers</text>
+  <text class="t s" x="935" y="154" text-anchor="middle">run any SQL in it:</text>
+  <text class="t s" x="935" y="170" text-anchor="middle">expected rows → leak</text>
+  <text class="t s" x="935" y="190" text-anchor="middle">level contract</text>
+  <text class="t s" x="935" y="206" text-anchor="middle">length</text>
+
+  <line class="e" x1="1020" y1="175" x2="1058" y2="175" marker-end="url(#d3a)"/>
+  <text class="t s" x="1039" y="168" text-anchor="middle">pass</text>
+  <rect class="box person" x="1060" y="155" width="70" height="40" rx="20"/>
+  <text class="t b" x="1095" y="180" text-anchor="middle">Send</text>
+
+  <path class="e d" d="M935,108 V30 H680 V48" marker-end="url(#d3a)"/>
+  <text class="t s" x="808" y="23" text-anchor="middle">fails: regenerate once, with the reason</text>
+  <path class="e d" d="M935,242 V330 H680 V292" marker-end="url(#d3a)"/>
+  <text class="t s" x="808" y="347" text-anchor="middle">fails again: send the template</text>
+</svg>
+</div>
+      <figcaption>In policy mode the decision is attached to the student's latest message in the prompt, where the LLM acts on it.
+        The research arm <code>state_as_information</code> sends the learner state instead and lets the LLM choose.</figcaption>
+    </figure>
+    <ul class="notice">
+      <li>Chat answers at the current level and never climbs the ladder; only the help button (or a proactive policy) does.</li>
+      <li>Without an LLM, every turn is a template, and a test checks every theory × level × finding template against the markers.</li>
+    </ul>
+  </section>
+
+  <section id="policy">
+    <div class="head prose"><span class="num">4</span><h2>Which policy is in force</h2>
+      <p>Theory switching is a rule firing, not a teacher action: activation rules run after each wrong submission, and
+        the safety envelope decides whether the switch happens.</p></div>
+    <figure class="fig" data-fig="policy">
+      <div class="figbar"><span class="label">04-policy.svg</span>
+        <button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="in" aria-label="Zoom in">+</button>
+        <button type="button" data-z="reset">Fit</button><button type="button" data-z="max">Expand</button></div>
+      <div class="stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" role="img" aria-label="The policy in force is the first match in a fixed order: an open experiment window, a switching rule that fired, a between-subjects arm, a teacher assignment, the course default. A rule switches the policy only if the safety envelope lets it through; teacher bounds then restrict, never extend, what the policy allows.">
+  <defs>
+    <marker id="d4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="d4h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker>
+  </defs>
+
+  <text class="t b" x="40" y="28">First match wins, top to bottom</text>
+  <line class="e" x1="24" y1="44" x2="24" y2="370" marker-end="url(#d4a)"/>
+
+  <rect class="box" x="40" y="44" width="480" height="56" rx="6"/>
+  <text class="t b" x="60" y="68">1  Experiment window open</text>
+  <text class="t s" x="60" y="86">micro-randomized arm, until recovery or N submissions</text>
+  <text class="t s" x="504" y="68" text-anchor="end">sticky</text>
+
+  <rect class="box" x="40" y="112" width="480" height="56" rx="6"/>
+  <text class="t b" x="60" y="136">2  Switching rule fired</text>
+  <text class="t s" x="60" y="154">for the rest of the exercise</text>
+  <text class="t s" x="504" y="136" text-anchor="end">sticky</text>
+
+  <rect class="box" x="40" y="180" width="480" height="56" rx="6"/>
+  <text class="t b" x="60" y="204">3  Between-subjects arm</text>
+  <text class="t s" x="60" y="222">allocated once per learner, permuted blocks</text>
+
+  <rect class="box" x="40" y="248" width="480" height="56" rx="6"/>
+  <text class="t b" x="60" y="272">4  Teacher assignment</text>
+  <text class="t s" x="60" y="290">exercise › unit › KC, applies at the next interaction</text>
+
+  <rect class="box" x="40" y="316" width="480" height="56" rx="6"/>
+  <text class="t b" x="60" y="340">5  Course default</text>
+  <text class="t s" x="60" y="358">the course's base policy</text>
+
+  <!-- after resolution -->
+  <line class="e" x1="115" y1="372" x2="115" y2="398" marker-end="url(#d4a)"/>
+  <rect class="box" x="40" y="400" width="150" height="52" rx="6"/>
+  <text class="t b" x="115" y="431" text-anchor="middle">Policy in force</text>
+  <line class="e" x1="190" y1="426" x2="228" y2="426" marker-end="url(#d4a)"/>
+  <rect class="box" x="230" y="400" width="190" height="52" rx="6"/>
+  <text class="t b" x="325" y="422" text-anchor="middle">Teacher bounds</text>
+  <text class="t s" x="325" y="440" text-anchor="middle">can only restrict</text>
+  <line class="e" x1="420" y1="426" x2="458" y2="426" marker-end="url(#d4a)"/>
+  <rect class="box" x="460" y="400" width="120" height="52" rx="6"/>
+  <text class="t b" x="520" y="431" text-anchor="middle">Decision</text>
+
+  <!-- switching -->
+  <rect class="box" x="620" y="44" width="340" height="56" rx="6"/>
+  <text class="t b" x="790" y="68" text-anchor="middle">Activation rules</text>
+  <text class="t s" x="790" y="86" text-anchor="middle">evaluated after each wrong submission</text>
+  <line class="e" x1="790" y1="100" x2="790" y2="128" marker-end="url(#d4a)"/>
+
+  <rect class="box hot" x="620" y="130" width="340" height="140" rx="8"/>
+  <text class="t b" x="790" y="154" text-anchor="middle">Safety envelope</text>
+  <text class="t s" x="640" y="180">at most 2 switches per exercise</text>
+  <text class="t s" x="640" y="200">at least 2 submissions between switches</text>
+  <text class="t s" x="640" y="220">never less support while the learner</text>
+  <text class="t s" x="640" y="236">is failing (2 or more wrong in a row)</text>
+  <text class="t s" x="640" y="256">a rule cannot turn the envelope off</text>
+
+  <line class="e hot" x1="618" y1="140" x2="522" y2="140" marker-end="url(#d4h)"/>
+  <text class="t s" x="570" y="133" text-anchor="middle">passes</text>
+
+  <line class="e" x1="790" y1="270" x2="790" y2="298" marker-end="url(#d4a)"/>
+  <text class="t s" x="798" y="289">refused</text>
+  <rect class="box store" x="680" y="300" width="220" height="34" rx="17"/>
+  <text class="t m" x="790" y="322" text-anchor="middle">SWITCH_BLOCKED</text>
+</svg>
+</div>
+      <figcaption>Experiments outrank the teacher, so a mid-study assignment cannot move a learner out of their arm. Switches and experiment windows are sticky for the exercise.</figcaption>
+    </figure>
+  </section>
+
+  <section id="ladder">
+    <div class="head prose"><span class="num">5</span><h2>The help ladder, and what each theory does on it</h2>
+      <p>All theories share five levels; a theory chooses the move at each level and its defaults. The table is generated
+        from the theory packs.</p></div>
+    <div class="ladder" role="list">
+      <div role="listitem"><span class="n">0</span><span class="d">nothing about the fix: encourage, ask for intent or plan</span></div>
+      <div role="listitem"><span class="n">1</span><span class="d">the symptom in the result, no cause</span></div>
+      <div role="listitem"><span class="n">2</span><span class="d">where the problem is, not how to fix it</span></div>
+      <div role="listitem"><span class="n">3</span><span class="d">the rule, or a worked example on other tables</span></div>
+      <div role="listitem"><span class="n">4</span><span class="d">the reference query with the fix clause blanked</span></div>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th>Theory</th><th>Level 0</th><th>Level 1</th><th>Level 2</th><th>Level 3</th><th>Level 4</th><th>On success</th><th>Initiative</th><th>Gate</th><th>Start–max</th><th>Level rule</th></tr></thead><tbody><tr><td><b>Cognitive apprenticeship</b><br><span class="hint">Collins et al. 1989</span></td><td class="mv lv0">plan_<wbr>monitor</td><td class="mv lv1">prompt_<wbr>compare</td><td class="mv lv2">model_<wbr>thinking</td><td class="mv lv3">worked_<wbr>example</td><td class="mv lv4">completion_<wbr>problem</td><td class="mv">self_explain</td><td>reactive</td><td>0</td><td>1–4</td><td>escalate</td></tr><tr><td><b>Cognitive load (guidance)</b><br><span class="hint">Sweller 1988</span></td><td class="mv lv0">plan_<wbr>monitor</td><td class="mv lv1">prompt_<wbr>compare</td><td class="mv lv2">point_<wbr>to_<wbr>clause</td><td class="mv lv3">worked_<wbr>example</td><td class="mv lv4">completion_<wbr>problem</td><td class="mv">confirm</td><td>proactive</td><td>0</td><td>2–4</td><td>escalate</td></tr><tr><td><b>Constraint-based modelling</b><br><span class="hint">Ohlsson 1996</span></td><td class="mv lv0">plan_<wbr>monitor</td><td class="mv lv1">prompt_<wbr>compare</td><td class="mv lv2">point_<wbr>to_<wbr>clause</td><td class="mv lv3">state_<wbr>rule</td><td class="mv lv4">completion_<wbr>problem</td><td class="mv">confirm</td><td>reactive</td><td>0</td><td>2–3</td><td>escalate</td></tr><tr><td><b>Constructivism</b><br><span class="hint">Fosnot</span></td><td class="mv lv0">elicit_<wbr>intent</td><td class="mv lv1">prompt_<wbr>compare</td><td class="mv lv2">socratic_<wbr>question</td><td class="mv lv3">worked_<wbr>example</td><td class="mv lv4">completion_<wbr>problem</td><td class="mv">extend</td><td>reactive</td><td>1</td><td>0–3</td><td>escalate</td></tr><tr><td><b>Contingent tutoring (Wood)</b><br><span class="hint">Wood et al. 1976</span></td><td class="mv lv0">elicit_<wbr>intent</td><td class="mv lv1">prompt_<wbr>compare</td><td class="mv lv2">point_<wbr>to_<wbr>clause</td><td class="mv lv3">worked_<wbr>example</td><td class="mv lv4">completion_<wbr>problem</td><td class="mv">confirm</td><td>reactive</td><td>0</td><td>1–4</td><td>contingent</td></tr><tr><td><b>Direct instruction</b><br><span class="hint">Engelmann et al. 1982</span></td><td class="mv lv0">plan_<wbr>monitor</td><td class="mv lv1">prompt_<wbr>compare</td><td class="mv lv2">point_<wbr>to_<wbr>clause</td><td class="mv lv3">explain_<wbr>directly</td><td class="mv lv4">completion_<wbr>problem</td><td class="mv">confirm</td><td>proactive</td><td>0</td><td>3–4</td><td>escalate</td></tr><tr><td><b>Productive failure</b><br><span class="hint">Kapur 2008</span></td><td class="mv lv0">encourage_<wbr>attempt</td><td class="mv lv1">prompt_<wbr>compare</td><td class="mv lv2">socratic_<wbr>question</td><td class="mv lv3">state_<wbr>rule</td><td class="mv lv4">completion_<wbr>problem</td><td class="mv">self_explain</td><td>reactive</td><td>1</td><td>0–3</td><td>escalate</td></tr><tr><td><b>Scaffolding</b><br><span class="hint">Wood et al. 1976</span></td><td class="mv lv0">elicit_<wbr>intent</td><td class="mv lv1">prompt_<wbr>compare</td><td class="mv lv2">point_<wbr>to_<wbr>clause</td><td class="mv lv3">worked_<wbr>example</td><td class="mv lv4">completion_<wbr>problem</td><td class="mv">confirm</td><td>reactive</td><td>0</td><td>1–4</td><td>mastery</td></tr><tr><td><b>Self-regulated learning</b><br><span class="hint">Zimmerman 2002</span></td><td class="mv lv0">plan_<wbr>monitor</td><td class="mv lv1">plan_<wbr>monitor</td><td class="mv lv2">socratic_<wbr>question</td><td class="mv lv3">state_<wbr>rule</td><td class="mv lv4">completion_<wbr>problem</td><td class="mv">self_explain</td><td>reactive</td><td>1</td><td>0–3</td><td>escalate</td></tr><tr><td><b>Socratic method</b><br><span class="hint">Paul et al. 2007</span></td><td class="mv lv0">elicit_<wbr>intent</td><td class="mv lv1">socratic_<wbr>question</td><td class="mv lv2">socratic_<wbr>question</td><td class="mv lv3">state_<wbr>rule</td><td class="mv lv4">completion_<wbr>problem</td><td class="mv">self_explain</td><td>reactive</td><td>0</td><td>1–3</td><td>escalate</td></tr></tbody></table></div>
+  </section>
+
+  <section id="deployment">
+    <div class="head prose"><span class="num">6</span><h2>Deployment</h2>
+      <p>Docker Compose runs the app and Postgres; a profile adds Oracle Database Free. The app runs one worker on purpose,
+        because personal Oracle connections live in process memory; requests are still served concurrently.</p></div>
+    <figure class="fig" data-fig="deployment">
+      <div class="figbar"><span class="label">05-deployment.svg</span>
+        <button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="in" aria-label="Zoom in">+</button>
+        <button type="button" data-z="reset">Fit</button><button type="button" data-z="max">Expand</button></div>
+      <div class="stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 360" role="img" aria-label="Browsers reach the app container through a TLS reverse proxy. The app container talks to Postgres, to the optional Oracle Free container, to a learner's own Oracle and to the optional LLM API; all of these connections start from the server.">
+  <defs>
+    <marker id="d5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+  </defs>
+
+  <rect class="box person" x="20" y="88" width="140" height="64" rx="32"/>
+  <text class="t b" x="90" y="116" text-anchor="middle">Browsers</text>
+  <text class="t s" x="90" y="134" text-anchor="middle">learners, teachers</text>
+  <line class="e" x1="160" y1="120" x2="218" y2="120" marker-end="url(#d5a)"/>
+  <text class="t s" x="189" y="112" text-anchor="middle">HTTPS</text>
+
+  <rect class="box ext" x="220" y="88" width="140" height="64" rx="8"/>
+  <text class="t b" x="290" y="116" text-anchor="middle">Reverse proxy</text>
+  <text class="t s" x="290" y="134" text-anchor="middle">TLS, you provide it</text>
+  <line class="e" x1="360" y1="120" x2="428" y2="120" marker-end="url(#d5a)"/>
+  <text class="t s" x="394" y="137" text-anchor="middle">:8000</text>
+
+  <rect class="frame" x="400" y="30" width="420" height="300" rx="12"/>
+  <text class="t b" x="416" y="54">Docker Compose host</text>
+
+  <rect class="box hot" x="430" y="80" width="360" height="80" rx="8"/>
+  <text class="t b" x="610" y="104" text-anchor="middle">app</text>
+  <text class="t s" x="610" y="124" text-anchor="middle">uvicorn, 1 worker, non-root user</text>
+  <text class="t s" x="610" y="142" text-anchor="middle">API + built web client</text>
+
+  <line class="e" x1="515" y1="160" x2="515" y2="218" marker-end="url(#d5a)"/>
+  <text class="t s" x="507" y="194" text-anchor="end">SQLAlchemy</text>
+  <rect class="box store" x="430" y="220" width="170" height="86" rx="8"/>
+  <text class="t b" x="515" y="246" text-anchor="middle">db</text>
+  <text class="t s" x="515" y="266" text-anchor="middle">Postgres 16</text>
+  <text class="t s" x="515" y="284" text-anchor="middle">volume pgdata</text>
+
+  <line class="e" x1="705" y1="160" x2="705" y2="218" marker-end="url(#d5a)"/>
+  <text class="t s" x="713" y="194">oracledb thin</text>
+  <rect class="box ext" x="620" y="220" width="170" height="86" rx="8"/>
+  <text class="t b" x="705" y="246" text-anchor="middle">oracle</text>
+  <text class="t s" x="705" y="266" text-anchor="middle">Oracle Free 23ai</text>
+  <text class="t s" x="705" y="284" text-anchor="middle">profile "oracle"</text>
+
+  <line class="e" x1="790" y1="110" x2="858" y2="110" marker-end="url(#d5a)"/>
+  <text class="t s" x="824" y="102" text-anchor="middle">connects</text>
+  <rect class="box ext" x="860" y="78" width="220" height="64" rx="8"/>
+  <text class="t b" x="970" y="104" text-anchor="middle">A learner's own Oracle</text>
+  <text class="t s" x="970" y="122" text-anchor="middle">local or remote</text>
+
+  <path class="e" d="M790,145 H830 V262 H858" marker-end="url(#d5a)"/>
+  <text class="t s" x="838" y="215">HTTPS</text>
+  <rect class="box ext" x="860" y="230" width="220" height="64" rx="8"/>
+  <text class="t b" x="970" y="256" text-anchor="middle">LLM API (optional)</text>
+  <text class="t s" x="970" y="274" text-anchor="middle">OpenAI-compatible</text>
+</svg>
+</div>
+      <figcaption>Every outbound connection starts from the app container.</figcaption>
+    </figure>
+  </section>
+
+  <section id="reference">
+    <div class="head prose"><span class="num">7</span><h2>Reference</h2>
+      <p>Generated from the code and checked at build time: the build fails if the code emits an event or serves a route the docs do not list.</p></div>
+    <details><summary>Event types (28)</summary><div class="tablewrap"><table><thead><tr><th>Event</th><th>When</th><th>Main fields</th></tr></thead><tbody><tr><td class="mv">ENROLL</td><td>a learner joins for the first time</td><td>subgroup, lang, consent, via_code</td></tr><tr><td class="mv">LOGIN</td><td>a known learner or code joins again</td><td></td></tr><tr><td class="mv">LANG</td><td>the learner changes language</td><td>lang</td></tr><tr><td class="mv">EXERCISE_START</td><td>first view of an exercise</td><td></td></tr><tr><td class="mv">POLICY_RESOLVED</td><td>the base policy for an exercise is set or changes</td><td>policy, source, theory</td></tr><tr><td class="mv">RANDOMIZATION</td><td>a learner is allocated to a between-subjects or form-order arm</td><td>experiment, arm, stratum, position, block_size</td></tr><tr><td class="mv">QUERY_RUN</td><td>Run (not graded)</td><td>sql, ok, error_code, error_category, rows, engine, emulated</td></tr><tr><td class="mv">SUBMIT</td><td>Submit (graded)</td><td>sql, correct, comparison, diagnosis, kc_updates, policy, theory, engine, emulated, bottom_out_before</td></tr><tr><td class="mv">DECISION_POINT</td><td>a micro-randomized decision point opens</td><td>experiment, decision_point, arm, stratum, position, policy_before, policy_after, facts</td></tr><tr><td class="mv">DECISION_POINT_SKIPPED</td><td>a trigger fired but a limit applied</td><td>experiment, reasons</td></tr><tr><td class="mv">WINDOW_END</td><td>a decision window closes</td><td>decision_point, arm, recovered, submissions_after</td></tr><tr><td class="mv">POLICY_SWITCH</td><td>a switching rule changed the policy</td><td>rule, from_policy, to_policy, facts</td></tr><tr><td class="mv">SWITCH_BLOCKED</td><td>the envelope refused a rule</td><td>rule, reason, policy, facts</td></tr><tr><td class="mv">HELP_REQUEST</td><td>the help button</td><td>policy, refused, reasons</td></tr><tr><td class="mv">CHAT_MESSAGE</td><td>a learner chat message</td><td>text</td></tr><tr><td class="mv">TUTOR_TURN</td><td>the tutor said something</td><td>trigger, decision (move, level, reasons), finding, renderer, markers, regenerations, fallback_reason, llm (tokens, latency), text, counts_as_help</td></tr><tr><td class="mv">TUTOR_SILENT</td><td>the policy chose not to speak</td><td>trigger, policy, reasons</td></tr><tr><td class="mv">EXERCISE_SKIP</td><td>Skip</td><td>submissions</td></tr><tr><td class="mv">ASSESSMENT_VIEW</td><td>an assessment is opened</td><td>phase, form</td></tr><tr><td class="mv">ASSESSMENT_RUN</td><td>Run during an assessment</td><td>phase, sql, ok, error_code</td></tr><tr><td class="mv">ASSESSMENT_ANSWER</td><td>an assessment answer is saved</td><td>phase, form, item, kcs, sql, correct, finding</td></tr><tr><td class="mv">ASSESSMENT_FINISHED</td><td>the learner finishes an assessment</td><td>phase, form, answered, correct</td></tr><tr><td class="mv">ORACLE_CONNECT</td><td>a learner connects their own Oracle</td><td>dsn, user, ok, message (never the password)</td></tr><tr><td class="mv">ORACLE_INSTALL</td><td>course tables installed on a learner&#x27;s Oracle</td><td>replace, result</td></tr><tr><td class="mv">ORACLE_DISCONNECT</td><td>back to the practice engine</td><td></td></tr><tr><td class="mv">TEACHER_LOGIN</td><td>teacher console login</td><td></td></tr><tr><td class="mv">TEACHER_SETTING</td><td>an assignment, bound or availability change</td><td>key, value, author</td></tr><tr><td class="mv">CODES_CREATED</td><td>participant codes generated</td><td>n, subgroup, author</td></tr></tbody></table></div></details>
+    <details><summary>HTTP routes (26)</summary><div class="tablewrap"><table><thead><tr><th>Method</th><th>Path</th><th>Caller</th></tr></thead><tbody><tr><td class="mv">GET</td><td class="mv">/api/health</td><td>public</td></tr><tr><td class="mv">POST</td><td class="mv">/api/join</td><td>public</td></tr><tr><td class="mv">GET</td><td class="mv">/api/course</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/lang</td><td>learner</td></tr><tr><td class="mv">GET</td><td class="mv">/api/exercises/{eid}</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/exercises/{eid}/run</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/exercises/{eid}/submit</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/exercises/{eid}/help</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/exercises/{eid}/chat</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/exercises/{eid}/skip</td><td>learner</td></tr><tr><td class="mv">GET</td><td class="mv">/api/assessment/{phase}</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/assessment/{phase}/run</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/assessment/{phase}/answer</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/assessment/{phase}/finish</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/oracle/connect</td><td>learner</td></tr><tr><td class="mv">GET</td><td class="mv">/api/oracle/status</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/oracle/install</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/oracle/disconnect</td><td>learner</td></tr><tr><td class="mv">POST</td><td class="mv">/api/teacher/login</td><td>public</td></tr><tr><td class="mv">GET</td><td class="mv">/api/teacher/overview</td><td>teacher</td></tr><tr><td class="mv">GET</td><td class="mv">/api/teacher/policies</td><td>teacher</td></tr><tr><td class="mv">GET</td><td class="mv">/api/teacher/settings</td><td>teacher</td></tr><tr><td class="mv">PUT</td><td class="mv">/api/teacher/settings</td><td>teacher</td></tr><tr><td class="mv">POST</td><td class="mv">/api/teacher/codes</td><td>teacher</td></tr><tr><td class="mv">GET</td><td class="mv">/api/teacher/events</td><td>teacher</td></tr><tr><td class="mv">GET</td><td class="mv">/api/teacher/export</td><td>teacher</td></tr></tbody></table></div></details>
+  </section>
+
+  <footer>Built by <code>docs/build_docs.py</code> from <code>docs/diagrams/src/*.svg</code>, the theory packs and the code. 2026-11-18 · 4ed92ce.</footer>
+</div>
+
+<script>
+(function () {
+  function setup(fig) {
+    var svg = fig.querySelector("svg");
+    if (!svg) return;
+    var base = svg.getAttribute("viewBox").split(/\s+/).map(Number);
+    var vb = base.slice();
+    function apply() { svg.setAttribute("viewBox", vb.join(" ")); }
+    function zoom(f, cx, cy) {
+      var w = vb[2] * f, h = vb[3] * f;
+      if (w > base[2] * 1.5 || w < base[2] / 8) return;
+      if (cx === undefined) { cx = vb[0] + vb[2] / 2; cy = vb[1] + vb[3] / 2; }
+      vb = [cx - (cx - vb[0]) * f, cy - (cy - vb[1]) * f, w, h];
+      apply();
+    }
+    function reset() { vb = base.slice(); apply(); }
+    function toSvg(e) {
+      var r = svg.getBoundingClientRect();
+      return [vb[0] + (e.clientX - r.left) / r.width * vb[2], vb[1] + (e.clientY - r.top) / r.height * vb[3]];
+    }
+    fig.querySelectorAll("[data-z]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var z = b.getAttribute("data-z");
+        if (z === "in") zoom(0.8);
+        else if (z === "out") zoom(1.25);
+        else if (z === "reset") reset();
+        else if (z === "max") {
+          var on = fig.classList.toggle("max");
+          document.body.classList.toggle("locked", on);
+          b.textContent = on ? "Close" : "Expand";
+          reset();
+        }
+      });
+    });
+    var stage = fig.querySelector(".stage"), drag = null;
+    stage.addEventListener("pointerdown", function (e) {
+      drag = { x: e.clientX, y: e.clientY, vb: vb.slice() };
+      stage.setPointerCapture(e.pointerId);
+    });
+    stage.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var r = svg.getBoundingClientRect();
+      vb[0] = drag.vb[0] - (e.clientX - drag.x) / r.width * vb[2];
+      vb[1] = drag.vb[1] - (e.clientY - drag.y) / r.height * vb[3];
+      apply();
+    });
+    ["pointerup", "pointercancel"].forEach(function (t) { stage.addEventListener(t, function () { drag = null; }); });
+    stage.addEventListener("dblclick", reset);
+    stage.addEventListener("wheel", function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      var p = toSvg(e);
+      zoom(e.deltaY > 0 ? 1.12 : 0.89, p[0], p[1]);
+    }, { passive: false });
+  }
+  document.querySelectorAll("figure.fig").forEach(setup);
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var open = document.querySelector("figure.fig.max");
+    if (open) open.querySelector('[data-z="max"]').click();
+  });
+})();
+</script>

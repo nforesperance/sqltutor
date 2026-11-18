@@ -1,0 +1,327 @@
+<title>SQL Tutor Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+/* Layout: one reading column for prose (~68ch), figures break out to the full content width (1180px);
+   each figure is a working surface (zoom, pan, expand), the prose around it says what to look for. */
+:root {
+  --paper: #f3f5f6; --surface: #ffffff; --surface-2: #eceff2; --store: #e9f0f4;
+  --ink: #16202a; --muted: #566372; --line: #c9d2da; --edge: #3a4856; --edge-soft: #7b8896;
+  --accent: #0a7563; --accent-bg: #e1f2ee;
+  --f-head: "IBM Plex Sans Condensed", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0e1317; --surface: #151c22; --surface-2: #1b242c; --store: #172129;
+    --ink: #e2e7eb; --muted: #9aa6b1; --line: #2c3843; --edge: #b9c4ce; --edge-soft: #7d8a96;
+    --accent: #3fc3a5; --accent-bg: #10302a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0e1317; --surface: #151c22; --surface-2: #1b242c; --store: #172129;
+  --ink: #e2e7eb; --muted: #9aa6b1; --line: #2c3843; --edge: #b9c4ce; --edge-soft: #7d8a96;
+  --accent: #3fc3a5; --accent-bg: #10302a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font: 15px/1.6 var(--f-body); margin: 0; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.prose { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--f-head); font-weight: 600; text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: 34px; letter-spacing: -0.01em; }
+h2 { font-size: 24px; }
+h3 { font-size: 17px; font-family: var(--f-body); }
+p { margin: 0; }
+code, .mono { font-family: var(--f-mono); font-size: 0.9em; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { display: grid; gap: 14px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 17px; color: var(--ink); max-width: 68ch; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+nav.toc a { color: var(--muted); text-decoration: none; border-bottom: 1px solid transparent; }
+nav.toc a:hover { color: var(--ink); border-bottom-color: var(--line); }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 12px/1 var(--f-mono); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--surface); color: var(--muted); }
+.chip b { color: var(--ink); font-weight: 500; }
+
+section { display: grid; gap: 18px; padding-block: 44px 8px; }
+section > .head { display: grid; gap: 8px; }
+.num { font: 500 13px/1 var(--f-mono); color: var(--accent); }
+
+/* figures */
+figure.fig { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  display: grid; grid-template-rows: auto 1fr auto; min-width: 0; }
+.figbar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.figbar .label { font: 500 12px/1 var(--f-mono); color: var(--muted); margin-right: auto; }
+.figbar button { font: 500 13px/1 var(--f-body); color: var(--ink); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 4px; min-width: 32px; height: 28px; padding: 0 8px; cursor: pointer; }
+.figbar button:hover { border-color: var(--edge-soft); }
+.stage { overflow: hidden; cursor: grab; touch-action: none; min-height: 0; }
+.stage:active { cursor: grabbing; }
+.stage svg { display: block; width: 100%; height: auto; user-select: none; }
+figcaption { padding: 10px 14px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.hint { font-size: 12px; color: var(--muted); }
+figure.fig.max { position: fixed; z-index: 20; inset: 0; border-radius: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+figure.fig.max .stage { max-width: none !important; }
+figure.fig.max .stage svg { height: 100%; }
+body.locked { overflow: hidden; }
+
+/* diagram vocabulary (shared with the standalone SVGs) */
+.fig svg .box { fill: var(--surface); stroke: var(--edge); stroke-width: 1.2; }
+.fig svg .box.ext { fill: var(--surface-2); stroke-dasharray: 5 4; }
+.fig svg .box.store { fill: var(--store); }
+.fig svg .box.person { fill: var(--surface-2); }
+.fig svg .box.hot { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 2; }
+.fig svg .frame { fill: none; stroke: var(--edge-soft); stroke-width: 1.2; stroke-dasharray: 3 4; }
+.fig svg .t { font: 13px var(--f-body); fill: var(--ink); }
+.fig svg .t.s { font-size: 11px; fill: var(--muted); }
+.fig svg .t.b { font-weight: 600; }
+.fig svg .t.b.s { fill: var(--ink); }
+.fig svg .t.m { font: 500 11px var(--f-mono); fill: var(--ink); }
+.fig svg .e { stroke: var(--edge); stroke-width: 1.3; fill: none; }
+.fig svg .e.d { stroke: var(--edge-soft); stroke-dasharray: 4 3; }
+.fig svg .e.hot { stroke: var(--accent); stroke-width: 2; }
+.fig svg .ah { fill: var(--edge); }
+.fig svg .ahm { fill: var(--edge-soft); }
+.fig svg .ahh { fill: var(--accent); }
+
+ul.notice { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 76ch; }
+ul.notice li::marker { color: var(--accent); }
+
+/* tables */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 12px/1.3 var(--f-body); color: var(--muted); background: var(--surface-2); white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+td.mv { font-family: var(--f-mono); font-size: 12px; }
+td.lv0 { color: var(--muted); }
+td.lv4 { color: var(--accent); }
+.ladder { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line);
+  border-radius: 6px; overflow: hidden; background: var(--surface); }
+.ladder div { padding: 10px 12px; border-right: 1px solid var(--line); display: grid; gap: 4px; align-content: start; }
+.ladder div:last-child { border-right: none; }
+.ladder .n { font: 600 20px/1 var(--f-mono); }
+.ladder div:nth-child(5) .n { color: var(--accent); }
+.ladder .d { font-size: 13px; color: var(--muted); }
+@media (max-width: 720px) {
+  h1 { font-size: 28px; }
+  .ladder { grid-template-columns: 1fr; }
+  .ladder div { border-right: none; border-bottom: 1px solid var(--line); }
+}
+details { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+details > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; }
+details > .tablewrap { border: none; border-top: 1px solid var(--line); border-radius: 0; }
+footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) { .figbar button { transition: border-color .15s; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">SQL Tutor · architecture · {{BUILD}}</div>
+    <h1>How the SQL tutor works</h1>
+    <p class="lede">One process serves learners and teachers. It runs each query on an Oracle-faithful engine, grades it
+      against the reference run on the same engine, names the beginner error, updates the learner model, and lets a
+      theory-specific policy decide how much help to give. The LLM only words that decision, and every action lands
+      in an append-only log.</p>
+    <div class="facts">
+      <span class="chip"><b>{{N_EXERCISES}}</b> exercises</span>
+      <span class="chip"><b>{{N_KCS}}</b> knowledge components</span>
+      <span class="chip"><b>{{N_THEORIES}}</b> theory packs</span>
+      <span class="chip"><b>{{N_POLICIES}}</b> policies</span>
+      <span class="chip"><b>{{N_EVENTS}}</b> event types</span>
+      <span class="chip"><b>{{N_ROUTES}}</b> API routes</span>
+    </div>
+    <nav class="toc" aria-label="Sections">
+      <a href="#system">System map</a><a href="#submission">One submission</a><a href="#turn">A tutor turn</a>
+      <a href="#policy">Which policy applies</a><a href="#ladder">Help ladder and theories</a>
+      <a href="#deployment">Deployment</a><a href="#reference">Reference</a>
+    </nav>
+  </header>
+
+  <section id="system">
+    <div class="head prose"><span class="num">1</span><h2>Who talks to whom</h2>
+      <p>Everything goes through one runtime. It calls out to only two kinds of system, an Oracle database and an
+        optional LLM, and every action it takes is written to the event log, from which the research export is rebuilt.</p></div>
+    <figure class="fig" data-fig="system">
+      <div class="figbar"><span class="label">01-system.svg</span>
+        <button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="in" aria-label="Zoom in">+</button>
+        <button type="button" data-z="reset">Fit</button><button type="button" data-z="max">Expand</button></div>
+      <div class="stage">{{SVG_01}}</div>
+      <figcaption>Dashed boxes are outside the server. The green path is the record: logger, database, export.
+        <span class="hint">Drag to pan · Ctrl + scroll or the buttons to zoom · double-click to fit.</span></figcaption>
+    </figure>
+    <ul class="notice">
+      <li>Course content is read and validated once at start-up. An unknown KC, policy, move or rule fact stops the server before any learner sees it.</li>
+      <li>A learner's own Oracle is opened by the server, so it must be reachable from the server.</li>
+      <li>State tables (exercise state, mastery) are a cache. Analysis reads the log.</li>
+    </ul>
+  </section>
+
+  <section id="submission">
+    <div class="head prose"><span class="num">2</span><h2>One submission, step by step</h2>
+      <p>Each arrow names what one step hands to the next; the right column shows the event each step writes.
+        <em>Run</em> stops after step 1. Assessments stop after step 3, with no feedback and no help.</p></div>
+    <figure class="fig" data-fig="submission">
+      <div class="figbar"><span class="label">02-submission.svg</span>
+        <button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="in" aria-label="Zoom in">+</button>
+        <button type="button" data-z="reset">Fit</button><button type="button" data-z="max">Expand</button></div>
+      <div class="stage" style="max-width:760px">{{SVG_02}}</div>
+      <figcaption>Step 7 is where the tutor's behaviour is decided, by code: the policy, the learner's state and the teacher's bounds.</figcaption>
+    </figure>
+    <div class="prose" style="display:grid;gap:10px">
+      <h3>Oracle errors raised on the SQLite engine</h3>
+      <div class="facts">
+        <span class="chip"><b>ORA-00937</b> not a single-group group function</span>
+        <span class="chip"><b>ORA-00979</b> not a GROUP BY expression</span>
+        <span class="chip"><b>ORA-00934</b> group function not allowed here</span>
+        <span class="chip"><b>ORA-00904</b> invalid identifier</span>
+        <span class="chip"><b>ORA-00918</b> column ambiguously defined</span>
+        <span class="chip"><b>ORA-00942</b> table or view does not exist</span>
+        <span class="chip"><b>ORA-01861</b> literal does not match format string</span>
+        <span class="chip"><b>ORA-00933</b> LIMIT is not Oracle</span>
+      </div>
+      <p class="hint">Each code is tested against Oracle 23ai, and all {{N_REFS}} reference solutions return identical rows on both engines.</p>
+    </div>
+  </section>
+
+  <section id="turn">
+    <div class="head prose"><span class="num">3</span><h2>A tutor turn: who decides what</h2>
+      <p>The policy fixes the move and the level. The LLM, when one is configured, writes the message around that
+        decision, and its draft is checked by running any SQL it contains. A draft that gives the answer away is
+        rewritten once, then replaced by the template.</p></div>
+    <figure class="fig" data-fig="turn">
+      <div class="figbar"><span class="label">03-tutor-turn.svg</span>
+        <button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="in" aria-label="Zoom in">+</button>
+        <button type="button" data-z="reset">Fit</button><button type="button" data-z="max">Expand</button></div>
+      <div class="stage">{{SVG_03}}</div>
+      <figcaption>In policy mode the decision is attached to the student's latest message in the prompt, where the LLM acts on it.
+        The research arm <code>state_as_information</code> sends the learner state instead and lets the LLM choose.</figcaption>
+    </figure>
+    <ul class="notice">
+      <li>Chat answers at the current level and never climbs the ladder; only the help button (or a proactive policy) does.</li>
+      <li>Without an LLM, every turn is a template, and a test checks every theory × level × finding template against the markers.</li>
+    </ul>
+  </section>
+
+  <section id="policy">
+    <div class="head prose"><span class="num">4</span><h2>Which policy is in force</h2>
+      <p>Theory switching is a rule firing, not a teacher action: activation rules run after each wrong submission, and
+        the safety envelope decides whether the switch happens.</p></div>
+    <figure class="fig" data-fig="policy">
+      <div class="figbar"><span class="label">04-policy.svg</span>
+        <button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="in" aria-label="Zoom in">+</button>
+        <button type="button" data-z="reset">Fit</button><button type="button" data-z="max">Expand</button></div>
+      <div class="stage">{{SVG_04}}</div>
+      <figcaption>Experiments outrank the teacher, so a mid-study assignment cannot move a learner out of their arm. Switches and experiment windows are sticky for the exercise.</figcaption>
+    </figure>
+  </section>
+
+  <section id="ladder">
+    <div class="head prose"><span class="num">5</span><h2>The help ladder, and what each theory does on it</h2>
+      <p>All theories share five levels; a theory chooses the move at each level and its defaults. The table is generated
+        from the theory packs.</p></div>
+    <div class="ladder" role="list">
+      <div role="listitem"><span class="n">0</span><span class="d">nothing about the fix: encourage, ask for intent or plan</span></div>
+      <div role="listitem"><span class="n">1</span><span class="d">the symptom in the result, no cause</span></div>
+      <div role="listitem"><span class="n">2</span><span class="d">where the problem is, not how to fix it</span></div>
+      <div role="listitem"><span class="n">3</span><span class="d">the rule, or a worked example on other tables</span></div>
+      <div role="listitem"><span class="n">4</span><span class="d">the reference query with the fix clause blanked</span></div>
+    </div>
+    <div class="tablewrap">{{THEORY_TABLE}}</div>
+  </section>
+
+  <section id="deployment">
+    <div class="head prose"><span class="num">6</span><h2>Deployment</h2>
+      <p>Docker Compose runs the app and Postgres; a profile adds Oracle Database Free. The app runs one worker on purpose,
+        because personal Oracle connections live in process memory; requests are still served concurrently.</p></div>
+    <figure class="fig" data-fig="deployment">
+      <div class="figbar"><span class="label">05-deployment.svg</span>
+        <button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="in" aria-label="Zoom in">+</button>
+        <button type="button" data-z="reset">Fit</button><button type="button" data-z="max">Expand</button></div>
+      <div class="stage">{{SVG_05}}</div>
+      <figcaption>Every outbound connection starts from the app container.</figcaption>
+    </figure>
+  </section>
+
+  <section id="reference">
+    <div class="head prose"><span class="num">7</span><h2>Reference</h2>
+      <p>Generated from the code and checked at build time: the build fails if the code emits an event or serves a route the docs do not list.</p></div>
+    <details><summary>Event types ({{N_EVENTS}})</summary><div class="tablewrap">{{EVENTS_TABLE}}</div></details>
+    <details><summary>HTTP routes ({{N_ROUTES}})</summary><div class="tablewrap">{{ROUTES_TABLE}}</div></details>
+  </section>
+
+  <footer>Built by <code>docs/build_docs.py</code> from <code>docs/diagrams/src/*.svg</code>, the theory packs and the code. {{BUILD}}.</footer>
+</div>
+
+<script>
+(function () {
+  function setup(fig) {
+    var svg = fig.querySelector("svg");
+    if (!svg) return;
+    var base = svg.getAttribute("viewBox").split(/\s+/).map(Number);
+    var vb = base.slice();
+    function apply() { svg.setAttribute("viewBox", vb.join(" ")); }
+    function zoom(f, cx, cy) {
+      var w = vb[2] * f, h = vb[3] * f;
+      if (w > base[2] * 1.5 || w < base[2] / 8) return;
+      if (cx === undefined) { cx = vb[0] + vb[2] / 2; cy = vb[1] + vb[3] / 2; }
+      vb = [cx - (cx - vb[0]) * f, cy - (cy - vb[1]) * f, w, h];
+      apply();
+    }
+    function reset() { vb = base.slice(); apply(); }
+    function toSvg(e) {
+      var r = svg.getBoundingClientRect();
+      return [vb[0] + (e.clientX - r.left) / r.width * vb[2], vb[1] + (e.clientY - r.top) / r.height * vb[3]];
+    }
+    fig.querySelectorAll("[data-z]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var z = b.getAttribute("data-z");
+        if (z === "in") zoom(0.8);
+        else if (z === "out") zoom(1.25);
+        else if (z === "reset") reset();
+        else if (z === "max") {
+          var on = fig.classList.toggle("max");
+          document.body.classList.toggle("locked", on);
+          b.textContent = on ? "Close" : "Expand";
+          reset();
+        }
+      });
+    });
+    var stage = fig.querySelector(".stage"), drag = null;
+    stage.addEventListener("pointerdown", function (e) {
+      drag = { x: e.clientX, y: e.clientY, vb: vb.slice() };
+      stage.setPointerCapture(e.pointerId);
+    });
+    stage.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var r = svg.getBoundingClientRect();
+      vb[0] = drag.vb[0] - (e.clientX - drag.x) / r.width * vb[2];
+      vb[1] = drag.vb[1] - (e.clientY - drag.y) / r.height * vb[3];
+      apply();
+    });
+    ["pointerup", "pointercancel"].forEach(function (t) { stage.addEventListener(t, function () { drag = null; }); });
+    stage.addEventListener("dblclick", reset);
+    stage.addEventListener("wheel", function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      var p = toSvg(e);
+      zoom(e.deltaY > 0 ? 1.12 : 0.89, p[0], p[1]);
+    }, { passive: false });
+  }
+  document.querySelectorAll("figure.fig").forEach(setup);
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var open = document.querySelector("figure.fig.max");
+    if (open) open.querySelector('[data-z="max"]').click();
+  });
+})();
+</script>

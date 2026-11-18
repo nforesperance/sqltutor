@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" role="img" aria-label="The policy in force is the first match in a fixed order: an open experiment window, a switching rule that fired, a between-subjects arm, a teacher assignment, the course default. A rule switches the policy only if the safety envelope lets it through; teacher bounds then restrict, never extend, what the policy allows.">
+  <defs>
+    <marker id="d4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="d4h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker>
+  </defs>
+
+  <text class="t b" x="40" y="28">First match wins, top to bottom</text>
+  <line class="e" x1="24" y1="44" x2="24" y2="370" marker-end="url(#d4a)"/>
+
+  <rect class="box" x="40" y="44" width="480" height="56" rx="6"/>
+  <text class="t b" x="60" y="68">1  Experiment window open</text>
+  <text class="t s" x="60" y="86">micro-randomized arm, until recovery or N submissions</text>
+  <text class="t s" x="504" y="68" text-anchor="end">sticky</text>
+
+  <rect class="box" x="40" y="112" width="480" height="56" rx="6"/>
+  <text class="t b" x="60" y="136">2  Switching rule fired</text>
+  <text class="t s" x="60" y="154">for the rest of the exercise</text>
+  <text class="t s" x="504" y="136" text-anchor="end">sticky</text>
+
+  <rect class="box" x="40" y="180" width="480" height="56" rx="6"/>
+  <text class="t b" x="60" y="204">3  Between-subjects arm</text>
+  <text class="t s" x="60" y="222">allocated once per learner, permuted blocks</text>
+
+  <rect class="box" x="40" y="248" width="480" height="56" rx="6"/>
+  <text class="t b" x="60" y="272">4  Teacher assignment</text>
+  <text class="t s" x="60" y="290">exercise › unit › KC, applies at the next interaction</text>
+
+  <rect class="box" x="40" y="316" width="480" height="56" rx="6"/>
+  <text class="t b" x="60" y="340">5  Course default</text>
+  <text class="t s" x="60" y="358">the course's base policy</text>
+
+  <!-- after resolution -->
+  <line class="e" x1="115" y1="372" x2="115" y2="398" marker-end="url(#d4a)"/>
+  <rect class="box" x="40" y="400" width="150" height="52" rx="6"/>
+  <text class="t b" x="115" y="431" text-anchor="middle">Policy in force</text>
+  <line class="e" x1="190" y1="426" x2="228" y2="426" marker-end="url(#d4a)"/>
+  <rect class="box" x="230" y="400" width="190" height="52" rx="6"/>
+  <text class="t b" x="325" y="422" text-anchor="middle">Teacher bounds</text>
+  <text class="t s" x="325" y="440" text-anchor="middle">can only restrict</text>
+  <line class="e" x1="420" y1="426" x2="458" y2="426" marker-end="url(#d4a)"/>
+  <rect class="box" x="460" y="400" width="120" height="52" rx="6"/>
+  <text class="t b" x="520" y="431" text-anchor="middle">Decision</text>
+
+  <!-- switching -->
+  <rect class="box" x="620" y="44" width="340" height="56" rx="6"/>
+  <text class="t b" x="790" y="68" text-anchor="middle">Activation rules</text>
+  <text class="t s" x="790" y="86" text-anchor="middle">evaluated after each wrong submission</text>
+  <line class="e" x1="790" y1="100" x2="790" y2="128" marker-end="url(#d4a)"/>
+
+  <rect class="box hot" x="620" y="130" width="340" height="140" rx="8"/>
+  <text class="t b" x="790" y="154" text-anchor="middle">Safety envelope</text>
+  <text class="t s" x="640" y="180">at most 2 switches per exercise</text>
+  <text class="t s" x="640" y="200">at least 2 submissions between switches</text>
+  <text class="t s" x="640" y="220">never less support while the learner</text>
+  <text class="t s" x="640" y="236">is failing (2 or more wrong in a row)</text>
+  <text class="t s" x="640" y="256">a rule cannot turn the envelope off</text>
+
+  <line class="e hot" x1="618" y1="140" x2="522" y2="140" marker-end="url(#d4h)"/>
+  <text class="t s" x="570" y="133" text-anchor="middle">passes</text>
+
+  <line class="e" x1="790" y1="270" x2="790" y2="298" marker-end="url(#d4a)"/>
+  <text class="t s" x="798" y="289">refused</text>
+  <rect class="box store" x="680" y="300" width="220" height="34" rx="17"/>
+  <text class="t m" x="790" y="322" text-anchor="middle">SWITCH_BLOCKED</text>
+</svg>

@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 990" role="img" aria-label="A submission passes through eight steps: execute, grade, diagnose, update the learner model, experiment window, switching rules, decide, render and check. Each arrow names the data passed on, and each step writes the event shown on the right.">
+  <defs>
+    <marker id="d2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="d2m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahm"/></marker>
+  </defs>
+
+  <rect class="box person" x="230" y="10" width="200" height="34" rx="17"/>
+  <text class="t b" x="330" y="32" text-anchor="middle">Submit (SQL text)</text>
+  <line class="e" x1="330" y1="44" x2="330" y2="58" marker-end="url(#d2a)"/>
+
+  <rect class="box" x="150" y="60" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="84" text-anchor="middle">1 · Execute</text>
+  <text class="t s" x="330" y="102" text-anchor="middle">parse as Oracle SQL, apply Oracle's rules,</text>
+  <text class="t s" x="330" y="118" text-anchor="middle">transpile, run on a read-only copy</text>
+  <line class="e" x1="330" y1="130" x2="330" y2="168" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="153" text-anchor="end">rows, or an ORA- error code</text>
+
+  <rect class="box" x="150" y="170" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="194" text-anchor="middle">2 · Grade</text>
+  <text class="t s" x="330" y="212" text-anchor="middle">run the reference on the same engine</text>
+  <text class="t s" x="330" y="228" text-anchor="middle">rows as a multiset; order only if asked</text>
+  <line class="e" x1="330" y1="240" x2="330" y2="278" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="263" text-anchor="end">missing and extra rows</text>
+
+  <rect class="box" x="150" y="280" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="304" text-anchor="middle">3 · Diagnose</text>
+  <text class="t s" x="330" y="322" text-anchor="middle">result difference + query structure</text>
+  <text class="t s" x="330" y="338" text-anchor="middle">→ the most likely beginner error</text>
+  <line class="e" x1="330" y1="350" x2="330" y2="388" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="373" text-anchor="end">finding: code, KC, clause</text>
+
+  <rect class="box" x="150" y="390" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="414" text-anchor="middle">4 · Update the learner model</text>
+  <text class="t s" x="330" y="432" text-anchor="middle">BKT; blame goes to the diagnosed KC</text>
+  <text class="t s" x="330" y="448" text-anchor="middle">no evidence after a completion problem</text>
+  <line class="e" x1="330" y1="460" x2="330" y2="498" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="483" text-anchor="end">mastery per KC</text>
+
+  <rect class="box" x="150" y="500" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="524" text-anchor="middle">5 · Experiment window</text>
+  <text class="t s" x="330" y="542" text-anchor="middle">open at a trigger and randomize the arm;</text>
+  <text class="t s" x="330" y="558" text-anchor="middle">close on recovery or after N submissions</text>
+  <line class="e" x1="330" y1="570" x2="330" y2="608" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="593" text-anchor="end">arm (may impose a policy)</text>
+
+  <rect class="box" x="150" y="610" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="634" text-anchor="middle">6 · Switching rules</text>
+  <text class="t s" x="330" y="652" text-anchor="middle">first rule that fires and passes</text>
+  <text class="t s" x="330" y="668" text-anchor="middle">the safety envelope</text>
+  <line class="e" x1="330" y1="680" x2="330" y2="718" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="703" text-anchor="end">policy in force</text>
+
+  <rect class="box hot" x="150" y="720" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="744" text-anchor="middle">7 · Decide</text>
+  <text class="t s" x="330" y="762" text-anchor="middle">speak or stay silent; move and level 0–4</text>
+  <text class="t s" x="330" y="778" text-anchor="middle">from the policy, capped by teacher bounds</text>
+  <line class="e" x1="330" y1="790" x2="330" y2="828" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="813" text-anchor="end">move + level</text>
+
+  <rect class="box" x="150" y="830" width="360" height="70" rx="8"/>
+  <text class="t b" x="330" y="854" text-anchor="middle">8 · Render and check</text>
+  <text class="t s" x="330" y="872" text-anchor="middle">template or LLM; any SQL in the message</text>
+  <text class="t s" x="330" y="888" text-anchor="middle">is executed, and a leak is never sent</text>
+  <line class="e" x1="330" y1="900" x2="330" y2="938" marker-end="url(#d2a)"/>
+  <text class="t s" x="320" y="923" text-anchor="end">tutor turn + feedback</text>
+
+  <rect class="box person" x="230" y="940" width="200" height="34" rx="17"/>
+  <text class="t b" x="330" y="962" text-anchor="middle">Reply to the learner</text>
+
+  <!-- event log -->
+  <rect class="box store" x="590" y="60" width="215" height="840" rx="8"/>
+  <text class="t b" x="697" y="84" text-anchor="middle">Event log</text>
+  <text class="t s" x="697" y="100" text-anchor="middle">append-only</text>
+
+  <path class="e" d="M512,62 H524 V458 H512"/>
+  <line class="e d" x1="524" y1="260" x2="588" y2="260" marker-end="url(#d2m)"/>
+  <text class="t m" x="602" y="258">SUBMIT</text>
+  <text class="t s" x="602" y="274">sql, comparison,</text>
+  <text class="t s" x="602" y="288">diagnosis, KC updates</text>
+
+  <line class="e d" x1="510" y1="535" x2="588" y2="535" marker-end="url(#d2m)"/>
+  <text class="t m" x="602" y="522">DECISION_POINT</text>
+  <text class="t m" x="602" y="537">RANDOMIZATION</text>
+  <text class="t m" x="602" y="552">WINDOW_END</text>
+
+  <line class="e d" x1="510" y1="645" x2="588" y2="645" marker-end="url(#d2m)"/>
+  <text class="t m" x="602" y="641">POLICY_SWITCH</text>
+  <text class="t m" x="602" y="656">SWITCH_BLOCKED</text>
+
+  <line class="e d" x1="510" y1="755" x2="588" y2="755" marker-end="url(#d2m)"/>
+  <text class="t m" x="602" y="751">TUTOR_SILENT</text>
+  <text class="t s" x="602" y="767">when nothing is said</text>
+
+  <line class="e d" x1="510" y1="865" x2="588" y2="865" marker-end="url(#d2m)"/>
+  <text class="t m" x="602" y="861">TUTOR_TURN</text>
+  <text class="t s" x="602" y="877">decision, markers, tokens</text>
+</svg>

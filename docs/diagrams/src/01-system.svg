@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1170 600" role="img" aria-label="Learners and teachers reach one runtime process; it calls out only to an Oracle database and an optional LLM, and writes every action to an append-only event log from which the research export is rebuilt.">
+  <defs>
+    <marker id="d1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="d1h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker>
+  </defs>
+
+  <!-- people -->
+  <rect class="box person" x="20" y="60" width="130" height="60" rx="30"/>
+  <text class="t b" x="85" y="86" text-anchor="middle">Learner</text>
+  <text class="t s" x="85" y="104" text-anchor="middle">browser</text>
+  <rect class="box person" x="20" y="300" width="130" height="60" rx="30"/>
+  <text class="t b" x="85" y="326" text-anchor="middle">Teacher</text>
+  <text class="t s" x="85" y="344" text-anchor="middle">browser</text>
+
+  <!-- clients -->
+  <rect class="box" x="190" y="50" width="170" height="80" rx="8"/>
+  <text class="t b" x="275" y="76" text-anchor="middle">Learner app</text>
+  <text class="t s" x="275" y="94" text-anchor="middle">editor · results · chat</text>
+  <text class="t s" x="275" y="110" text-anchor="middle">React + CodeMirror</text>
+  <rect class="box" x="190" y="290" width="170" height="80" rx="8"/>
+  <text class="t b" x="275" y="316" text-anchor="middle">Teacher console</text>
+  <text class="t s" x="275" y="334" text-anchor="middle">cohort · policies · bounds</text>
+  <text class="t s" x="275" y="350" text-anchor="middle">codes · log · export</text>
+  <line class="e" x1="150" y1="90" x2="188" y2="90" marker-end="url(#d1a)"/>
+  <line class="e" x1="150" y1="330" x2="188" y2="330" marker-end="url(#d1a)"/>
+
+  <!-- runtime -->
+  <rect class="frame" x="470" y="30" width="320" height="430" rx="12"/>
+  <text class="t b" x="486" y="54">Runtime</text>
+  <text class="t s" x="546" y="54">FastAPI · one process</text>
+
+  <rect class="box" x="490" y="80" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="98" text-anchor="middle">Routes + auth</text>
+  <text class="t s" x="630" y="114" text-anchor="middle">tokens, participant codes</text>
+  <rect class="box" x="490" y="134" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="152" text-anchor="middle">Sandbox</text>
+  <text class="t s" x="630" y="168" text-anchor="middle">SQLite emulating Oracle, or Oracle</text>
+  <rect class="box" x="490" y="188" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="206" text-anchor="middle">Grading + diagnosis</text>
+  <text class="t s" x="630" y="222" text-anchor="middle">reference run on the same engine</text>
+  <rect class="box" x="490" y="242" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="260" text-anchor="middle">Learner model</text>
+  <text class="t s" x="630" y="276" text-anchor="middle">BKT per knowledge component</text>
+  <rect class="box" x="490" y="296" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="314" text-anchor="middle">Policy resolution</text>
+  <text class="t s" x="630" y="330" text-anchor="middle">experiments · rules · teacher · default</text>
+  <rect class="box hot" x="490" y="350" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="368" text-anchor="middle">Decide → render → check</text>
+  <text class="t s" x="630" y="384" text-anchor="middle">move and level chosen outside the LLM</text>
+  <rect class="box" x="490" y="404" width="280" height="42" rx="6"/>
+  <text class="t b" x="630" y="422" text-anchor="middle">Event logger</text>
+  <text class="t s" x="630" y="438" text-anchor="middle">every action, append-only</text>
+
+  <!-- client <-> runtime -->
+  <line class="e" x1="360" y1="78" x2="468" y2="78" marker-end="url(#d1a)"/>
+  <text class="t s" x="414" y="71" text-anchor="middle">requests</text>
+  <line class="e" x1="468" y1="104" x2="362" y2="104" marker-end="url(#d1a)"/>
+  <text class="t s" x="414" y="119" text-anchor="middle">replies</text>
+  <line class="e" x1="360" y1="318" x2="468" y2="318" marker-end="url(#d1a)"/>
+  <text class="t s" x="414" y="311" text-anchor="middle">settings</text>
+  <line class="e" x1="468" y1="344" x2="362" y2="344" marker-end="url(#d1a)"/>
+  <text class="t s" x="414" y="359" text-anchor="middle">cohort, export</text>
+
+  <!-- external systems -->
+  <rect class="box ext" x="850" y="124" width="290" height="62" rx="8"/>
+  <text class="t b" x="995" y="150" text-anchor="middle">Oracle Database</text>
+  <text class="t s" x="995" y="168" text-anchor="middle">course server, or a learner's own</text>
+  <line class="e" x1="770" y1="148" x2="848" y2="148" marker-end="url(#d1a)"/>
+  <text class="t s" x="809" y="141" text-anchor="middle">query</text>
+  <line class="e" x1="848" y1="162" x2="772" y2="162" marker-end="url(#d1a)"/>
+  <text class="t s" x="809" y="177" text-anchor="middle">rows / ORA-</text>
+
+  <rect class="box ext" x="850" y="340" width="290" height="62" rx="8"/>
+  <text class="t b" x="995" y="366" text-anchor="middle">LLM endpoint (optional)</text>
+  <text class="t s" x="995" y="384" text-anchor="middle">any OpenAI-compatible API</text>
+  <line class="e" x1="770" y1="364" x2="848" y2="364" marker-end="url(#d1a)"/>
+  <text class="t s" x="809" y="357" text-anchor="middle">decision</text>
+  <line class="e" x1="848" y1="378" x2="772" y2="378" marker-end="url(#d1a)"/>
+  <text class="t s" x="809" y="393" text-anchor="middle">draft</text>
+
+  <!-- stores -->
+  <rect class="box store" x="450" y="500" width="170" height="72" rx="8"/>
+  <text class="t b" x="535" y="522" text-anchor="middle">Course content</text>
+  <text class="t s" x="535" y="540" text-anchor="middle">datasets · exercises · forms</text>
+  <text class="t s" x="535" y="556" text-anchor="middle">theories · policies · rules</text>
+  <line class="e" x1="535" y1="500" x2="535" y2="463" marker-end="url(#d1a)"/>
+  <text class="t s" x="527" y="486" text-anchor="end">read at start</text>
+
+  <rect class="box store" x="640" y="500" width="170" height="72" rx="8"/>
+  <text class="t b" x="725" y="522" text-anchor="middle">App database</text>
+  <text class="t s" x="725" y="540" text-anchor="middle">Postgres · SQLite in dev</text>
+  <text class="t s" x="725" y="556" text-anchor="middle">events + state tables</text>
+  <line class="e hot" x1="725" y1="446" x2="725" y2="498" marker-end="url(#d1h)"/>
+  <text class="t s" x="733" y="476">append</text>
+
+  <rect class="box" x="850" y="500" width="130" height="72" rx="8"/>
+  <text class="t b" x="915" y="522" text-anchor="middle">Export</text>
+  <text class="t s" x="915" y="540" text-anchor="middle">CSV + events.jsonl</text>
+  <text class="t s" x="915" y="556" text-anchor="middle">rebuilt from the log</text>
+  <line class="e hot" x1="810" y1="536" x2="848" y2="536" marker-end="url(#d1h)"/>
+
+  <rect class="box person" x="1010" y="506" width="130" height="60" rx="30"/>
+  <text class="t b" x="1075" y="532" text-anchor="middle">Researcher</text>
+  <text class="t s" x="1075" y="550" text-anchor="middle">analysis</text>
+  <line class="e" x1="980" y1="536" x2="1008" y2="536" marker-end="url(#d1a)"/>
+</svg>

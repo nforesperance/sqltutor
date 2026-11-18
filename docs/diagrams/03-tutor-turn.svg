@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 370" role="img" aria-label="Five triggers lead to one decision made from the policy, the learner state and the teacher bounds. The decision either refuses help or fixes a move and a level; the LLM, or a template, writes the message; markers execute any SQL in it and check the level; a failing draft is regenerated once, then replaced by the template.">
+  <style>
+.bg{fill:#ffffff}
+.box{fill:#ffffff;stroke:#3a4856;stroke-width:1.2}
+.box.ext{fill:#eceff2;stroke-dasharray:5 4}
+.box.store{fill:#e9f0f4}
+.box.person{fill:#eceff2}
+.box.hot{fill:#e1f2ee;stroke:#0a7563;stroke-width:2}
+.frame{fill:none;stroke:#7b8896;stroke-width:1.2;stroke-dasharray:3 4}
+.t{font:13px 'IBM Plex Sans','Segoe UI',system-ui,sans-serif;fill:#16202a}
+.t.s{font-size:11px;fill:#566372}
+.t.b{font-weight:600}
+.t.b.s{fill:#16202a}
+.t.m{font:500 11px 'IBM Plex Mono',ui-monospace,Menlo,monospace;fill:#16202a}
+.e{stroke:#3a4856;stroke-width:1.3;fill:none}
+.e.d{stroke:#7b8896;stroke-dasharray:4 3}
+.e.hot{stroke:#0a7563;stroke-width:2}
+.ah{fill:#3a4856}.ahm{fill:#7b8896}.ahh{fill:#0a7563}
+@media (prefers-color-scheme: dark){
+.bg{fill:#151c22}
+.box{fill:#151c22;stroke:#b9c4ce}
+.box.ext,.box.person{fill:#1b242c}
+.box.store{fill:#172129}
+.box.hot{fill:#10302a;stroke:#3fc3a5}
+.t,.t.b.s,.t.m{fill:#e2e7eb}
+.t.s{fill:#9aa6b1}
+.e{stroke:#b9c4ce}.e.d{stroke:#7d8a96}.e.hot{stroke:#3fc3a5}
+.ah{fill:#b9c4ce}.ahm{fill:#7d8a96}.ahh{fill:#3fc3a5}
+}
+</style>
+  <rect class="bg" x="0" y="0" width="1140" height="370"/>
+  <defs>
+    <marker id="d3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+  </defs>
+
+  <!-- triggers -->
+  <rect class="box person" x="20" y="50" width="180" height="32" rx="16"/>
+  <text class="t" x="110" y="71" text-anchor="middle">Help button</text>
+  <rect class="box person" x="20" y="92" width="180" height="32" rx="16"/>
+  <text class="t" x="110" y="113" text-anchor="middle">Chat message</text>
+  <rect class="box person" x="20" y="134" width="180" height="32" rx="16"/>
+  <text class="t" x="110" y="155" text-anchor="middle">Wrong submit</text>
+  <rect class="box person" x="20" y="176" width="180" height="32" rx="16"/>
+  <text class="t" x="110" y="197" text-anchor="middle">Correct submit</text>
+  <rect class="box person" x="20" y="218" width="180" height="32" rx="16"/>
+  <text class="t" x="110" y="239" text-anchor="middle">Decision point</text>
+  <path class="e" d="M200,66 H222 M200,108 H222 M200,150 H222 M200,192 H222 M200,234 H222 M222,66 V234"/>
+  <line class="e" x1="222" y1="150" x2="248" y2="150" marker-end="url(#d3a)"/>
+
+  <!-- decision -->
+  <rect class="box hot" x="250" y="95" width="210" height="110" rx="8"/>
+  <text class="t b" x="355" y="121" text-anchor="middle">Decision</text>
+  <text class="t s" x="355" y="141" text-anchor="middle">policy parameters</text>
+  <text class="t s" x="355" y="157" text-anchor="middle">+ learner state</text>
+  <text class="t s" x="355" y="173" text-anchor="middle">+ teacher bounds</text>
+  <text class="t b s" x="355" y="193" text-anchor="middle">→ move, level 0–4</text>
+
+  <line class="e" x1="355" y1="205" x2="355" y2="268" marker-end="url(#d3a)"/>
+  <text class="t s" x="363" y="240">help refused</text>
+  <rect class="box person" x="250" y="270" width="210" height="40" rx="20"/>
+  <text class="t" x="355" y="295" text-anchor="middle">Reason shown to the learner</text>
+
+  <!-- branch -->
+  <path class="e" d="M460,150 H500 V95 H558" marker-end="url(#d3a)"/>
+  <text class="t s" x="529" y="87" text-anchor="middle">LLM on</text>
+  <path class="e" d="M500,150 V255 H558" marker-end="url(#d3a)"/>
+  <text class="t s" x="529" y="247" text-anchor="middle">no LLM</text>
+
+  <rect class="box ext" x="560" y="50" width="240" height="90" rx="8"/>
+  <text class="t b" x="680" y="74" text-anchor="middle">LLM writes the message</text>
+  <text class="t s" x="680" y="94" text-anchor="middle">system: theory style, principles</text>
+  <text class="t s" x="680" y="110" text-anchor="middle">last message: context + decision</text>
+  <text class="t s" x="680" y="126" text-anchor="middle">(information arm: learner state)</text>
+
+  <rect class="box" x="560" y="220" width="240" height="70" rx="8"/>
+  <text class="t b" x="680" y="246" text-anchor="middle">Template</text>
+  <text class="t s" x="680" y="264" text-anchor="middle">finding texts for that level</text>
+  <text class="t s" x="680" y="280" text-anchor="middle">tested to pass the markers</text>
+
+  <!-- markers -->
+  <path class="e" d="M800,95 H825 V140 H848" marker-end="url(#d3a)"/>
+  <path class="e" d="M800,255 H825 V210 H848" marker-end="url(#d3a)"/>
+  <rect class="box" x="850" y="110" width="170" height="130" rx="8"/>
+  <text class="t b" x="935" y="134" text-anchor="middle">Markers</text>
+  <text class="t s" x="935" y="154" text-anchor="middle">run any SQL in it:</text>
+  <text class="t s" x="935" y="170" text-anchor="middle">expected rows → leak</text>
+  <text class="t s" x="935" y="190" text-anchor="middle">level contract</text>
+  <text class="t s" x="935" y="206" text-anchor="middle">length</text>
+
+  <line class="e" x1="1020" y1="175" x2="1058" y2="175" marker-end="url(#d3a)"/>
+  <text class="t s" x="1039" y="168" text-anchor="middle">pass</text>
+  <rect class="box person" x="1060" y="155" width="70" height="40" rx="20"/>
+  <text class="t b" x="1095" y="180" text-anchor="middle">Send</text>
+
+  <path class="e d" d="M935,108 V30 H680 V48" marker-end="url(#d3a)"/>
+  <text class="t s" x="808" y="23" text-anchor="middle">fails: regenerate once, with the reason</text>
+  <path class="e d" d="M935,242 V330 H680 V292" marker-end="url(#d3a)"/>
+  <text class="t s" x="808" y="347" text-anchor="middle">fails again: send the template</text>
+</svg>

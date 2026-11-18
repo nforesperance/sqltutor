@@ -25,6 +25,9 @@ tutoring core is new.
 
 ## Architecture
 
+Full documentation, with five diagrams, is in [docs/](docs/README.md); `python docs/build_docs.py` rebuilds it
+and the interactive page `docs/site/index.html`, and fails if the docs and the code disagree.
+
 ```
  learner ── editor · run · submit · help ── chat ─────────────┐
                     │                                          │
