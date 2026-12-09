@@ -10,30 +10,32 @@
 # Only learners who consented see questionnaires; answers are exported in
 # questionnaires.csv (one row per answer).
 
-consent_version: "revision-2026-12-v1"
+consent_version: "revision-2026-12-v2"
 require_consent: false     # a learner who declines still uses the tutor; their data is left out of the export
 rate_tutor_turns: true
 consent:
   fr: |
-    Cette séance de révision fait partie d'une étude sur un tuteur SQL. [À COMPLÉTER : titre du projet, chercheurs responsables, numéro du certificat éthique.]
+    Cette séance de révision INF3080 fait partie d'une étude menée au Département d'informatique de l'Université du Québec à Montréal (UQAM) sur l'accompagnement par un tuteur SQL adaptatif, réalisée par Esperance Nfor sous la direction du professeur Roger Nkambou.
 
-    Ce qui est enregistré : tes requêtes (exécutées et soumises), les messages échangés avec le tuteur, tes évaluations des messages du tuteur, tes réponses aux questionnaires, et des indicateurs d'utilisation de l'interface (temps passé, changements d'onglet ou de fenêtre, collages dans l'éditeur, contenu de l'éditeur pendant la frappe). Rien n'est enregistré hors de cette page.
+    Ce qui est enregistré : tes requêtes (exécutées et soumises), les messages échangés avec le tuteur, tes évaluations des messages du tuteur, tes réponses aux tests et questionnaires, et des indicateurs d'utilisation de l'interface (temps passé, changements d'onglet ou de fenêtre, collages dans l'éditeur, contenu de l'éditeur pendant la frappe). Rien n'est enregistré hors de cette page.
 
-    Tu es identifié·e seulement par un pseudonyme ou un code de participation. N'écris pas d'information personnelle dans le chat. Ta participation n'a aucun effet sur ta note dans le cours, et l'équipe enseignante ne verra pas tes réponses nominativement.
+    Tu es identifié·e seulement par un pseudonyme ou un code de participation. N'écris pas d'information personnelle dans le chat. Ta participation est entièrement volontaire, n'a aucun effet sur ta note dans le cours INF3080, et l'équipe enseignante ne verra pas tes réponses nominativement.
 
-    Tu peux utiliser le tuteur sans participer à l'étude : tes données seront alors exclues de l'analyse. Tu peux retirer ton consentement en tout temps [À COMPLÉTER : comment, et jusqu'à quand].
+    Tu peux utiliser le tuteur sans participer à l'étude : tes données seront alors exclues de l'analyse. Tu peux retirer ton consentement en tout temps avant la fin de l'analyse en écrivant à l'équipe de recherche avec ton pseudonyme ou code de participation.
 
-    Conservation : [À COMPLÉTER]. Contact : [À COMPLÉTER].
+    Conservation : les données pseudonymisées sont conservées de façon sécurisée à l'UQAM à des fins de recherche pour une durée maximale de 5 ans après la fin du projet, puis détruites.
+    Contact : Esperance Nfor (nfor.esperance@courrier.uqam.ca) ou Roger Nkambou (nkambou.roger@uqam.ca), Département d'informatique, UQAM.
   en: |
-    This revision session is part of a study of an SQL tutor. [TO COMPLETE: project title, responsible researchers, ethics certificate number.]
+    This INF3080 revision session is part of a research study conducted in the Department of Computer Science at the Université du Québec à Montréal (UQAM) on adaptive SQL tutoring, carried out by Esperance Nfor under the supervision of Professor Roger Nkambou.
 
-    What is recorded: your queries (run and submitted), the messages exchanged with the tutor, your ratings of the tutor's messages, your questionnaire answers, and interface-use indicators (time spent, switching tab or window, pastes into the editor, the editor's content while you type). Nothing is recorded outside this page.
+    What is recorded: your queries (run and submitted), the messages exchanged with the tutor, your ratings of the tutor's messages, your test and questionnaire answers, and interface-use indicators (time spent, switching tab or window, pastes into the editor, the editor's content while you type). Nothing is recorded outside this page.
 
-    You are identified only by a pseudonym or participant code. Do not write personal information in the chat. Taking part has no effect on your course grade, and the teaching team will not see your answers by name.
+    You are identified only by a pseudonym or participant code. Do not write personal information in the chat. Participation is completely voluntary, has no effect on your grade in INF3080, and the teaching team will not see your answers by name.
 
-    You may use the tutor without taking part in the study: your data will then be excluded from the analysis. You may withdraw your consent at any time [TO COMPLETE: how, and until when].
+    You may use the tutor without taking part in the study: your data will then be excluded from the analysis. You may withdraw your consent at any time before analysis concludes by emailing the research team with your pseudonym or participant code.
 
-    Retention: [TO COMPLETE]. Contact: [TO COMPLETE].
+    Retention: pseudonymized data are stored securely at UQAM for research purposes for up to 5 years after the end of the project, then destroyed.
+    Contact: Esperance Nfor (nfor.esperance@courrier.uqam.ca) or Roger Nkambou (nkambou.roger@uqam.ca), Department of Computer Science, UQAM.
 
 questionnaires:
   - id: profile
