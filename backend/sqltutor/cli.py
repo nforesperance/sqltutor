@@ -2,7 +2,7 @@
 
     python -m sqltutor.cli check                 validate content, run every reference solution
     python -m sqltutor.cli install-oracle [--replace]   install datasets in the configured Oracle schema
-    python -m sqltutor.cli export out.zip        write the analysis export
+    python -m sqltutor.cli export out.zip [--all]   write the analysis export (consenting learners only)
 """
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ def cmd_export(a):
     s = get_settings()
     _, Session = make_sessionmaker(s.database_url)
     with Session() as db:
-        data = build_export(db, load_course(s.course_dir).id)
+        data = build_export(db, load_course(s.course_dir).id, consented_only=not a.all)
     with open(a.path, "wb") as f:
         f.write(data)
     print(f"wrote {a.path} ({len(data)} bytes)")
@@ -74,6 +74,7 @@ def main(argv=None):
     io.set_defaults(fn=cmd_install_oracle)
     ex = sub.add_parser("export")
     ex.add_argument("path")
+    ex.add_argument("--all", action="store_true", help="include learners who did not consent")
     ex.set_defaults(fn=cmd_export)
     a = p.parse_args(argv)
     return a.fn(a)

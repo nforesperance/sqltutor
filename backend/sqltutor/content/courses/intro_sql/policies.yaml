@@ -29,7 +29,11 @@
   combine: [guided]
   # Real fading: the help level follows the learner's mastery, so support
   # withdraws as the tracer's estimate rises (it was a relabelled copy before).
-  params: {level_rule: mastery, mastery_cuts: [0.35, 0.55, 0.75], initiative: proactive, proactive_after_failures: 2}
+  params: {level_rule: mastery, mastery_cuts: [0.35, 0.65, 0.85], initiative: proactive, proactive_after_failures: 2}
+
+- id: worked_examples
+  name: {fr: "Exemples résolus", en: "Worked-example instruction"}
+  theory: worked_examples
 
 - id: socratic
   name: {fr: "Questionnement socratique", en: "Socratic questioning"}
@@ -59,7 +63,7 @@
 - id: adaptive_policy
   name: {fr: "Politique sur le modèle de l'apprenant", en: "Policy over the learner model"}
   theory: scaffolding
-  params: {level_rule: mastery, mastery_cuts: [0.35, 0.55, 0.75], decision_mode: policy}
+  params: {level_rule: mastery, mastery_cuts: [0.35, 0.65, 0.85], decision_mode: policy}
   published: false
 - id: state_as_information
   name: {fr: "État fourni comme information", en: "State given as information"}

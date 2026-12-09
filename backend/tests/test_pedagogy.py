@@ -20,8 +20,9 @@ def book():
 
 
 def test_all_theories_and_policies_load(book):
-    assert len(book.theories) == 10
-    assert {"guided", "minimal", "constraint", "contingent", "guided_then_fading"} <= set(book.specs)
+    assert len(book.theories) == 11
+    assert "worked_examples" in book.theories
+    assert {"guided", "minimal", "constraint", "contingent", "guided_then_fading", "worked_examples"} <= set(book.specs)
 
 
 def test_composition_order_later_wins(book):
@@ -134,6 +135,25 @@ def test_mastery_rule_fades_support(book):
     lo = decide(book, pol, TurnContext("help_request", submissions=1, mastery=0.2, has_diagnosis=True))
     hi = decide(book, pol, TurnContext("help_request", submissions=1, mastery=0.9, has_diagnosis=True))
     assert lo.level > hi.level
+
+
+def test_calibrated_cuts_do_not_skip_level_2_after_first_success(book):
+    pol = book.effective("adaptive_policy")
+    prm = BKTParams()
+    p0 = prm.p_init
+    _, p1 = bkt_update(p0, True, prm)
+    _, p2 = bkt_update(p1, True, prm)
+    d0 = decide(book, pol, TurnContext("help_request", submissions=1, mastery=p0, has_diagnosis=True))
+    d1 = decide(book, pol, TurnContext("help_request", submissions=1, mastery=p1, has_diagnosis=True))
+    d2 = decide(book, pol, TurnContext("help_request", submissions=1, mastery=p2, has_diagnosis=True))
+    assert (d0.level, d1.level, d2.level) == (3, 2, 0)
+
+
+def test_difficulty_adjusts_mastery_level_monotonically(book):
+    pol = book.effective("adaptive_policy")
+    easy = decide(book, pol, TurnContext("help_request", submissions=1, mastery=0.68, difficulty=1, has_diagnosis=True))
+    hard = decide(book, pol, TurnContext("help_request", submissions=1, mastery=0.68, difficulty=3, has_diagnosis=True))
+    assert hard.level > easy.level
 
 
 # ------------------------------------------------------------ switching envelope

@@ -118,6 +118,25 @@ class CodesIn(BaseModel):
     subgroup: str = ""
 
 
+class ConsentIn(BaseModel):
+    given: bool
+
+
+class QuestionnaireIn(BaseModel):
+    scope: str = Field("", max_length=64)
+    answers: dict
+
+
+class RatingIn(BaseModel):
+    turn_id: str = Field(..., max_length=64)
+    value: int
+    reasons: list[str] = Field(default_factory=list, max_length=10)
+
+
+class TelemetryIn(BaseModel):
+    events: list[dict] = Field(..., max_length=100)
+
+
 class AnswerIn(BaseModel):
     item_id: str
     sql: str = Field(..., max_length=20000)
@@ -128,7 +147,7 @@ class AnswerIn(BaseModel):
 def health():
     rt = runtime()
     return {"ok": True, "course": rt.course.id, "engine": rt.server_engine.label,
-            "llm": rt.llm.enabled, "exercises": len(rt.course.exercises)}
+            "llm": rt.llm.enabled, "exercises": len(rt.course.exercises), "versions": rt.versions}
 
 
 @app.post("/api/join")
@@ -201,6 +220,31 @@ def assessment_finish(phase: str, learner=Depends(current_learner), db=Depends(g
     return runtime().assessment_finish(db, learner, phase)
 
 
+@app.get("/api/study")
+def study(lang: str = "fr"):
+    return runtime().study_view(lang)
+
+
+@app.post("/api/consent")
+def consent(body: ConsentIn, learner=Depends(current_learner), db=Depends(get_db)):
+    return runtime().set_consent(db, learner, body.given)
+
+
+@app.post("/api/questionnaires/{qid}")
+def questionnaire(qid: str, body: QuestionnaireIn, learner=Depends(current_learner), db=Depends(get_db)):
+    return runtime().answer_questionnaire(db, learner, qid, body.scope, body.answers)
+
+
+@app.post("/api/ratings")
+def rate(body: RatingIn, learner=Depends(current_learner), db=Depends(get_db)):
+    return runtime().rate_turn(db, learner, body.turn_id, body.value, body.reasons)
+
+
+@app.post("/api/telemetry")
+def telemetry(body: TelemetryIn, learner=Depends(current_learner), db=Depends(get_db)):
+    return runtime().telemetry(db, learner, body.events)
+
+
 @app.post("/api/oracle/connect")
 def oracle_connect(body: OracleIn, learner=Depends(current_learner), db=Depends(get_db)):
     return runtime().connect_oracle(db, learner, body.dsn, body.user, body.password)
@@ -226,7 +270,7 @@ def oracle_disconnect(learner=Depends(current_learner), db=Depends(get_db)):
 # ------------------------------------------------------------------ teacher routes
 @app.post("/api/teacher/login")
 def teacher_login(body: TeacherLogin, db=Depends(get_db)):
-    if not hmac.compare_digest(body.password.encode(), get_settings().teacher_password.encode()):
+    if not hmac.compare_digest(body.password.encode(), runtime().s.teacher_password.encode()):
         raise HTTPException(401, "wrong password")
     tok = runtime().issue_token(db, "teacher")
     runtime().log(db, "TEACHER_LOGIN")
@@ -278,10 +322,23 @@ def t_events(limit: int = 100, _=Depends(current_teacher), db=Depends(get_db)):
 
 
 @app.get("/api/teacher/export")
-def t_export(_=Depends(current_teacher), db=Depends(get_db)):
-    data = build_export(db, runtime().course.id)
+def t_export(include_all: bool = False, _=Depends(current_teacher), db=Depends(get_db)):
+    """Research export: learners who consented only, unless include_all."""
+    rt = runtime()
+    data = build_export(db, rt.course.id, consented_only=not include_all, versions=rt.versions)
     return Response(data, media_type="application/zip",
                     headers={"Content-Disposition": 'attachment; filename="sqltutor-export.zip"'})
+
+
+# ------------------------------------------------------------------ course images
+@app.get("/media/{path:path}")
+def media(path: str):
+    """Images referenced by the content (ER diagrams, figures). Public: <img> cannot
+    send a bearer token, and these are course material shown to every learner."""
+    f = runtime().content.asset_path(path)
+    if f is None or f.suffix.lower() not in (".png", ".jpg", ".jpeg", ".svg", ".gif", ".webp"):
+        raise HTTPException(404, "not found")
+    return FileResponse(f, headers={"Cache-Control": "public, max-age=3600"})
 
 
 # ------------------------------------------------------------------ frontend

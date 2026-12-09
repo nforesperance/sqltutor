@@ -1,0 +1,109 @@
+# Pre/post tests of the revision study: two parallel 4-item forms on the
+# `centre_sportif` dataset, which is never used in practice (~12-15 min per test).
+# Item k of form A and item k of form B test the same skill with the same
+# structure on a different surface; the order (A then B, or B then A) is
+# randomized per learner (experiment `forms`), so a harder form is not mistaken
+# for learning.
+#
+# Four core revision skills, each targeting a key trap from the revision exercises:
+#   1  join on a 3-column key                     joining on part of the key            (R5)
+#   2  outer join with a count, 0 included        filter in WHERE, COUNT(*)             (R4, R8)
+#   3  IN subquery with an exclusion              De Morgan, DISTINCT                   (R7)
+#   4  HAVING against an average of counts        nested aggregate                      (Q5)
+# tests/test_assessment_forms.py checks that each trap gives a wrong answer and the
+# usual correct variants a right one. Rule: `ordered: true` iff the prompt asks for
+# an order.
+
+- id: A
+  dataset: centre_sportif
+  items:
+    - id: A1
+      kcs: [inner_join, where]
+      prompt:
+        fr: "Lister les membres inscrits à l'activité NAT, pour toutes les saisons et tous les groupes. Afficher le numéro, le nom et le prénom du membre, le numéro du groupe, le code de la saison et le code du moniteur du groupe."
+        en: "List the members enrolled in activity NAT, for every season and every group. Display the member's number, last name and first name, the group number, the season code and the code of the group's instructor."
+      solution: >-
+        SELECT M.no_membre, M.nom, M.prenom, I.no_groupe, I.code_saison, G.code_moniteur
+        FROM Inscription I
+        INNER JOIN Groupe G ON G.code_activite = I.code_activite AND G.no_groupe = I.no_groupe
+                           AND G.code_saison = I.code_saison
+        INNER JOIN Membre M ON M.no_membre = I.no_membre
+        WHERE I.code_activite = 'NAT'
+    - id: A2
+      kcs: [outer_join, aggregate, group_by, order]
+      ordered: true
+      prompt:
+        fr: "Pour chaque membre, afficher le numéro, le nom, le prénom et le nombre de ses inscriptions non abandonnées (0 s'il n'en a aucune). Trier par numéro de membre."
+        en: "For each member, display the number, last name, first name and the number of their enrolments that were not abandoned (0 if none). Sort by member number."
+      solution: >-
+        SELECT M.no_membre, M.nom, M.prenom, COUNT(I.no_membre) AS nb
+        FROM Membre M LEFT JOIN Inscription I ON I.no_membre = M.no_membre AND I.date_abandon IS NULL
+        GROUP BY M.no_membre, M.nom, M.prenom
+        ORDER BY M.no_membre
+    - id: A3
+      kcs: [subquery, inner_join, distinct]
+      prompt:
+        fr: "Afficher le numéro, le nom et le prénom des membres qui ont au moins une inscription (abandonnée ou non) à une des activités auxquelles Julie Roy est inscrite, Julie Roy elle-même exclue. Une seule requête."
+        en: "Display the number, last name and first name of the members with at least one enrolment (abandoned or not) in one of the activities Julie Roy is enrolled in, Julie Roy herself excluded. One query only."
+      solution: >-
+        SELECT DISTINCT M.no_membre, M.nom, M.prenom
+        FROM Membre M INNER JOIN Inscription I ON I.no_membre = M.no_membre
+        WHERE I.code_activite IN (SELECT I2.code_activite FROM Inscription I2
+                                  INNER JOIN Membre M2 ON M2.no_membre = I2.no_membre
+                                  WHERE M2.nom = 'Roy' AND M2.prenom = 'Julie')
+        AND NOT (M.nom = 'Roy' AND M.prenom = 'Julie')
+    - id: A4
+      kcs: [having, group_by, subquery]
+      prompt:
+        fr: "Afficher le code de chaque activité et son nombre d'inscriptions, pour les activités dont le nombre d'inscriptions est supérieur à la moyenne du nombre d'inscriptions par activité."
+        en: "Display the code of each activity and its number of enrolments, for the activities whose number of enrolments is above the average number of enrolments per activity."
+      solution: >-
+        SELECT code_activite, COUNT(*) FROM Inscription GROUP BY code_activite
+        HAVING COUNT(*) > (SELECT AVG(COUNT(*)) FROM Inscription GROUP BY code_activite)
+
+- id: B
+  dataset: centre_sportif
+  items:
+    - id: B1
+      kcs: [inner_join, where]
+      prompt:
+        fr: "Lister les membres inscrits aux groupes qu'anime le moniteur GAGP1 pendant la saison 12026. Afficher le code de l'activité, le numéro du groupe, et le numéro, le nom et le prénom du membre."
+        en: "List the members enrolled in the groups that instructor GAGP1 leads in season 12026. Display the activity code, the group number, and the member's number, last name and first name."
+      solution: >-
+        SELECT G.code_activite, G.no_groupe, M.no_membre, M.nom, M.prenom
+        FROM Groupe G
+        INNER JOIN Inscription I ON I.code_activite = G.code_activite AND I.no_groupe = G.no_groupe
+                                AND I.code_saison = G.code_saison
+        INNER JOIN Membre M ON M.no_membre = I.no_membre
+        WHERE G.code_moniteur = 'GAGP1' AND G.code_saison = 12026
+    - id: B2
+      kcs: [outer_join, aggregate, group_by, order]
+      ordered: true
+      prompt:
+        fr: "Pour chaque moniteur, afficher le code, le nom, le prénom et le nombre de groupes qu'il anime pendant la saison 32025 (0 s'il n'en anime aucun). Trier par code de moniteur."
+        en: "For each instructor, display the code, last name, first name and the number of groups they lead in season 32025 (0 if none). Sort by instructor code."
+      solution: >-
+        SELECT Mo.code_moniteur, Mo.nom, Mo.prenom, COUNT(G.code_moniteur) AS nb
+        FROM Moniteur Mo LEFT JOIN Groupe G ON G.code_moniteur = Mo.code_moniteur AND G.code_saison = 32025
+        GROUP BY Mo.code_moniteur, Mo.nom, Mo.prenom
+        ORDER BY Mo.code_moniteur
+    - id: B3
+      kcs: [subquery, inner_join, distinct]
+      prompt:
+        fr: "Afficher le code, le nom et le prénom des moniteurs qui animent au moins un groupe d'une des activités qu'anime Paul Gagnon, Paul Gagnon lui-même exclu. Une seule requête."
+        en: "Display the code, last name and first name of the instructors who lead at least one group of one of the activities Paul Gagnon leads, Paul Gagnon himself excluded. One query only."
+      solution: >-
+        SELECT DISTINCT Mo.code_moniteur, Mo.nom, Mo.prenom
+        FROM Moniteur Mo INNER JOIN Groupe G ON G.code_moniteur = Mo.code_moniteur
+        WHERE G.code_activite IN (SELECT G2.code_activite FROM Groupe G2
+                                  INNER JOIN Moniteur M2 ON M2.code_moniteur = G2.code_moniteur
+                                  WHERE M2.nom = 'Gagnon' AND M2.prenom = 'Paul')
+        AND NOT (Mo.nom = 'Gagnon' AND Mo.prenom = 'Paul')
+    - id: B4
+      kcs: [having, group_by, subquery]
+      prompt:
+        fr: "Afficher le code de chaque moniteur et le nombre de groupes qu'il anime, pour les moniteurs qui animent plus de groupes que la moyenne du nombre de groupes par moniteur."
+        en: "Display the code of each instructor and the number of groups they lead, for the instructors who lead more groups than the average number of groups per instructor."
+      solution: >-
+        SELECT code_moniteur, COUNT(*) FROM Groupe GROUP BY code_moniteur
+        HAVING COUNT(*) > (SELECT AVG(COUNT(*)) FROM Groupe GROUP BY code_moniteur)

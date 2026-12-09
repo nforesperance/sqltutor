@@ -41,7 +41,7 @@ export default function Teacher() {
           const b = await api.exportZip();
           const a = document.createElement("a");
           a.href = URL.createObjectURL(b); a.download = "sqltutor-export.zip"; a.click();
-        }}>Exporter les données</button>
+        }} title="Seuls les étudiants ayant consenti sont exportés">Exporter les données</button>
         <button onClick={logout}>Quitter</button>
       </header>
       <div className="teacher">
@@ -80,13 +80,13 @@ function Cohort() {
         concept. Aucune note, aucun classement. Actualisé toutes les 15 s.</p>
       <table className="cohort">
         <thead><tr>
-          <th className="left">Pseudonyme</th><th>Groupe</th><th>Réussis</th><th>Essayés</th><th>Aides</th><th>Exemples à compléter</th>
+          <th className="left">Pseudonyme</th><th>Groupe</th><th title="A consenti à l'étude">Consent.</th><th>Réussis</th><th>Essayés</th><th>Aides</th><th>Exemples à compléter</th>
           <th>Pré</th><th>Post</th><th className="left">Politiques</th>
           {d.kcs.map((k: any) => <th key={k.id} title={k.name}>{k.id}</th>)}
         </tr></thead>
         <tbody>{d.learners.map((l: any) => (
           <tr key={l.id}>
-            <td className="left">{l.pseudonym}</td><td>{l.subgroup}</td><td>{l.solved}</td><td>{l.attempted}</td>
+            <td className="left">{l.pseudonym}</td><td>{l.subgroup}</td><td>{l.consent ? "✓" : "—"}</td><td>{l.solved}</td><td>{l.attempted}</td>
             <td>{l.help_turns}</td><td>{l.bottom_outs}</td><td>{l.pre}</td><td>{l.post}</td>
             <td className="left">{l.policies.join(", ")}</td>
             {d.kcs.map((k: any) => <td key={k.id}><span className="heat" style={heat(l.mastery[k.id])}>

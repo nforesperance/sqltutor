@@ -104,6 +104,11 @@ from the learner's machine. Details: [operations.md](operations.md).
 | POST | `/api/assessment/{phase}/run` | learner |
 | POST | `/api/assessment/{phase}/answer` | learner |
 | POST | `/api/assessment/{phase}/finish` | learner |
+| GET | `/api/study` | public |
+| POST | `/api/consent` | learner |
+| POST | `/api/questionnaires/{qid}` | learner |
+| POST | `/api/ratings` | learner |
+| POST | `/api/telemetry` | learner |
 | POST | `/api/oracle/connect` | learner |
 | GET | `/api/oracle/status` | learner |
 | POST | `/api/oracle/install` | learner |
@@ -116,4 +121,5 @@ from the learner's machine. Details: [operations.md](operations.md).
 | POST | `/api/teacher/codes` | teacher |
 | GET | `/api/teacher/events` | teacher |
 | GET | `/api/teacher/export` | teacher |
+| GET | `/media/{path:path}` | public |
 <!-- ROUTES:END -->

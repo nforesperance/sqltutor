@@ -1,0 +1,174 @@
+# Study settings for the revision sessions with students.
+#
+# BEFORE USE: replace every [À COMPLÉTER] with the approved wording (ethics
+# certificate, contacts, retention). Bump consent_version whenever the text
+# changes: the version is logged with each learner's answer.
+#
+# Questionnaires: `when` is start (after consent, before the exercises), end (button
+# "Terminer la séance" in the sidebar) or after_exercise (after each solved or
+# skipped exercise, kept to two optional items so it does not interrupt).
+# Only learners who consented see questionnaires; answers are exported in
+# questionnaires.csv (one row per answer).
+
+consent_version: "revision-2026-12-v1"
+require_consent: false     # a learner who declines still uses the tutor; their data is left out of the export
+rate_tutor_turns: true
+consent:
+  fr: |
+    Cette séance de révision fait partie d'une étude sur un tuteur SQL. [À COMPLÉTER : titre du projet, chercheurs responsables, numéro du certificat éthique.]
+
+    Ce qui est enregistré : tes requêtes (exécutées et soumises), les messages échangés avec le tuteur, tes évaluations des messages du tuteur, tes réponses aux questionnaires, et des indicateurs d'utilisation de l'interface (temps passé, changements d'onglet ou de fenêtre, collages dans l'éditeur, contenu de l'éditeur pendant la frappe). Rien n'est enregistré hors de cette page.
+
+    Tu es identifié·e seulement par un pseudonyme ou un code de participation. N'écris pas d'information personnelle dans le chat. Ta participation n'a aucun effet sur ta note dans le cours, et l'équipe enseignante ne verra pas tes réponses nominativement.
+
+    Tu peux utiliser le tuteur sans participer à l'étude : tes données seront alors exclues de l'analyse. Tu peux retirer ton consentement en tout temps [À COMPLÉTER : comment, et jusqu'à quand].
+
+    Conservation : [À COMPLÉTER]. Contact : [À COMPLÉTER].
+  en: |
+    This revision session is part of a study of an SQL tutor. [TO COMPLETE: project title, responsible researchers, ethics certificate number.]
+
+    What is recorded: your queries (run and submitted), the messages exchanged with the tutor, your ratings of the tutor's messages, your questionnaire answers, and interface-use indicators (time spent, switching tab or window, pastes into the editor, the editor's content while you type). Nothing is recorded outside this page.
+
+    You are identified only by a pseudonym or participant code. Do not write personal information in the chat. Taking part has no effect on your course grade, and the teaching team will not see your answers by name.
+
+    You may use the tutor without taking part in the study: your data will then be excluded from the analysis. You may withdraw your consent at any time [TO COMPLETE: how, and until when].
+
+    Retention: [TO COMPLETE]. Contact: [TO COMPLETE].
+
+questionnaires:
+  - id: profile
+    when: start
+    title: {fr: "Avant de commencer", en: "Before you start"}
+    intro: {fr: "Quelques questions pour situer ton expérience. Environ 2 minutes.", en: "A few questions about your background. About 2 minutes."}
+    questions:
+      - id: sql_background
+        kind: choice
+        prompt: {fr: "Avant INF3080, avais-tu déjà écrit des requêtes SQL ?", en: "Before INF3080, had you written SQL queries?"}
+        options:
+          - {id: none, label: {fr: "Non, c'est mon premier cours de SQL", en: "No, this is my first SQL course"}}
+          - {id: course, label: {fr: "Oui, dans un autre cours", en: "Yes, in another course"}}
+          - {id: work, label: {fr: "Oui, au travail ou dans un projet personnel", en: "Yes, at work or in a personal project"}}
+      - id: did_exercises
+        kind: choice
+        prompt: {fr: "As-tu déjà fait ces exercices de révision ?", en: "Have you already done these revision exercises?"}
+        options:
+          - {id: "no", label: {fr: "Non", en: "No"}}
+          - {id: some, label: {fr: "En partie", en: "Some of them"}}
+          - {id: with_solutions, label: {fr: "Oui, ou j'ai lu les solutions", en: "Yes, or I have read the solutions"}}
+      - id: ai_use
+        kind: choice
+        prompt: {fr: "À quelle fréquence utilises-tu un assistant IA (ChatGPT, Copilot…) pour tes travaux de programmation ?", en: "How often do you use an AI assistant (ChatGPT, Copilot…) for programming coursework?"}
+        options:
+          - {id: never, label: {fr: "Jamais", en: "Never"}}
+          - {id: sometimes, label: {fr: "Parfois", en: "Sometimes"}}
+          - {id: often, label: {fr: "Souvent", en: "Often"}}
+          - {id: always, label: {fr: "Presque toujours", en: "Almost always"}}
+      - id: se_joins
+        kind: likert
+        prompt: {fr: "Je me sens capable d'écrire une jointure (interne ou externe) correcte.", en: "I feel able to write a correct join (inner or outer)."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: se_subqueries
+        kind: likert
+        prompt: {fr: "Je me sens capable d'écrire une sous-requête correcte.", en: "I feel able to write a correct subquery."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: se_grouping
+        kind: likert
+        prompt: {fr: "Je me sens capable d'utiliser GROUP BY et HAVING correctement.", en: "I feel able to use GROUP BY and HAVING correctly."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: se_nulls
+        kind: likert
+        prompt: {fr: "Je sais prévoir l'effet des valeurs NULL dans une requête.", en: "I can predict the effect of NULL values in a query."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+
+  - id: exercise
+    when: after_exercise
+    title: {fr: "Cet exercice", en: "This exercise"}
+    questions:
+      - id: effort
+        kind: likert
+        scale: 9
+        required: false
+        prompt: {fr: "Quel effort mental as-tu investi dans cet exercice ?", en: "How much mental effort did you invest in this exercise?"}
+        anchors: [{fr: "Très, très faible", en: "Very, very low"}, {fr: "Très, très élevé", en: "Very, very high"}]
+      - id: tutor_helped
+        kind: choice
+        required: false
+        prompt: {fr: "Le tuteur t'a-t-il aidé pour cet exercice ?", en: "Did the tutor help you with this exercise?"}
+        options:
+          - {id: not_used, label: {fr: "Je ne l'ai pas utilisé", en: "I did not use it"}}
+          - {id: "no", label: {fr: "Non", en: "No"}}
+          - {id: a_little, label: {fr: "Un peu", en: "A little"}}
+          - {id: "yes", label: {fr: "Oui", en: "Yes"}}
+
+  - id: final
+    when: end
+    title: {fr: "Fin de la séance", en: "End of the session"}
+    intro: {fr: "Merci ! Dernières questions sur toi, le tuteur et l'interface. Environ 5 minutes.", en: "Thank you! Last questions about you, the tutor and the interface. About 5 minutes."}
+    questions:
+      # The four self-efficacy items of the profile, asked again (same ids): with the
+      # pre/post tests, a self-reported measure of change.
+      - id: se_joins
+        kind: likert
+        prompt: {fr: "Je me sens capable d'écrire une jointure (interne ou externe) correcte.", en: "I feel able to write a correct join (inner or outer)."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: se_subqueries
+        kind: likert
+        prompt: {fr: "Je me sens capable d'écrire une sous-requête correcte.", en: "I feel able to write a correct subquery."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: se_grouping
+        kind: likert
+        prompt: {fr: "Je me sens capable d'utiliser GROUP BY et HAVING correctement.", en: "I feel able to use GROUP BY and HAVING correctly."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: se_nulls
+        kind: likert
+        prompt: {fr: "Je sais prévoir l'effet des valeurs NULL dans une requête.", en: "I can predict the effect of NULL values in a query."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: tut_understand
+        kind: likert
+        prompt: {fr: "Le tuteur m'a aidé à comprendre mes erreurs.", en: "The tutor helped me understand my mistakes."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: tut_timing
+        kind: likert
+        prompt: {fr: "Les indices arrivaient au bon moment.", en: "Hints came at the right time."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: tut_too_much
+        kind: likert
+        prompt: {fr: "Le tuteur m'en disait trop (il donnait la solution).", en: "The tutor told me too much (it gave the solution away)."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: tut_too_little
+        kind: likert
+        prompt: {fr: "Le tuteur ne m'en disait pas assez pour avancer.", en: "The tutor did not tell me enough to make progress."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: tut_trust
+        kind: likert
+        prompt: {fr: "Je faisais confiance aux explications du tuteur.", en: "I trusted the tutor's explanations."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: tut_vs_ai
+        kind: likert
+        prompt: {fr: "Pour réviser, je préfère ce tuteur à un assistant IA généraliste (ChatGPT…).", en: "For revision, I prefer this tutor to a general AI assistant (ChatGPT…)."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      - id: tut_diagram
+        kind: likert
+        prompt: {fr: "Le diagramme du modèle relationnel m'a été utile.", en: "The relational model diagram was useful to me."}
+        anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]
+      # System Usability Scale (Brooke, 1996), French wording. Check it against the
+      # validated F-SUS (Gronier & Baudet, 2021) before the study. Even items are
+      # negatively worded: score = 2.5 * (sum(odd - 1) + sum(5 - even)).
+      - {id: sus1, kind: likert, prompt: {fr: "Je voudrais utiliser ce système fréquemment.", en: "I think that I would like to use this system frequently."}, anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]}
+      - {id: sus2, kind: likert, prompt: {fr: "Ce système est inutilement complexe.", en: "I found the system unnecessarily complex."}, anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]}
+      - {id: sus3, kind: likert, prompt: {fr: "Ce système est facile à utiliser.", en: "I thought the system was easy to use."}, anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]}
+      - {id: sus4, kind: likert, prompt: {fr: "J'aurais besoin du soutien d'un technicien pour être capable d'utiliser ce système.", en: "I think that I would need the support of a technical person to be able to use this system."}, anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]}
+      - {id: sus5, kind: likert, prompt: {fr: "Les différentes fonctionnalités de ce système sont bien intégrées.", en: "I found the various functions in this system were well integrated."}, anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]}
+      - {id: sus6, kind: likert, prompt: {fr: "Il y a trop d'incohérences dans ce système.", en: "I thought there was too much inconsistency in this system."}, anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]}
+      - {id: sus7, kind: likert, prompt: {fr: "La plupart des gens apprendraient à utiliser ce système très rapidement.", en: "I would imagine that most people would learn to use this system very quickly."}, anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]}
+      - {id: sus8, kind: likert, prompt: {fr: "Ce système est très lourd à utiliser.", en: "I found the system very cumbersome to use."}, anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]}
+      - {id: sus9, kind: likert, prompt: {fr: "Je me suis senti·e très en confiance en utilisant ce système.", en: "I felt very confident using the system."}, anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]}
+      - {id: sus10, kind: likert, prompt: {fr: "J'ai dû apprendre beaucoup de choses avant de pouvoir utiliser ce système.", en: "I needed to learn a lot of things before I could get going with this system."}, anchors: [{fr: "Pas du tout d'accord", en: "Strongly disagree"}, {fr: "Tout à fait d'accord", en: "Strongly agree"}]}
+      - id: best
+        kind: text
+        required: false
+        prompt: {fr: "Qu'est-ce qui t'a le plus aidé ?", en: "What helped you most?"}
+      - id: worst
+        kind: text
+        required: false
+        prompt: {fr: "Qu'est-ce qui t'a gêné, ou qu'est-ce qui a manqué ?", en: "What got in your way, or what was missing?"}

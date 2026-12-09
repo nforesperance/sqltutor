@@ -43,8 +43,9 @@ def main():
             for x, y in ((e["src"], e["dst"]), (e["dst"], e["src"])):
                 if types.get(x) == "principle":
                     score[x] = score.get(x, 0) + {"move": 2, "strategy": 1}.get(types.get(y), 0)
+        excluded = set(pack.get("exclude_principles") or [])
         nodes = [n for n in g["nodes"] if n["type"] == "principle" and n.get("provenance")
-                 and score.get(n["id"], 0) > 0]
+                 and score.get(n["id"], 0) > 0 and n["id"] not in excluded]
         nodes.sort(key=lambda n: (-score.get(n["id"], 0), n["id"]))
         pack["principles"] = [{
             "id": n["id"], "text": n["description"] or n["label"],

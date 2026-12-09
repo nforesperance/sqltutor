@@ -67,14 +67,16 @@ def _input(content, decision, policy="guided"):
 
 
 def test_llm_reply_that_passes_markers_is_used(content, engine):
-    ex, ti = _input(content, Decision(speak=True, move="point_to_clause", level=2))
+    ex, ti = _input(content, Decision(speak=True, move="point_to_clause", level=2), policy="scaffolding")
     llm = FakeLLM(["Regarde le type de jointure que tu utilises."])
     t = run_turn(ti, llm, lambda q: engine.run(q, ex.dataset), engine.run(ex.solution, ex.dataset), True,
                  ex.solution)
     assert t.renderer == "llm" and t.regenerations == 0
-    # the decision is delivered with the turn (last user message), not in the system prompt
+    # both pedagogy guidance and the decision are delivered ephemerally with the turn, not in the system prompt
     system, msgs = llm.calls[0]
     assert "TUTOR DECISION" in msgs[-1]["content"] and "TUTOR DECISION" not in system
+    assert "PEDAGOGICAL GUIDANCE" in msgs[-1]["content"] and "PEDAGOGICAL GUIDANCE" not in system
+    assert t.cited_principles and all("id" in p and "source" in p for p in t.cited_principles)
 
 
 def test_leaking_llm_reply_is_regenerated_then_falls_back(content, engine):
@@ -85,6 +87,51 @@ def test_leaking_llm_reply_is_regenerated_then_falls_back(content, engine):
                  ex.solution, max_regenerations=1)
     assert t.renderer == "template" and len(llm.calls) == 2 and t.markers["ok"]
     assert "rejected" in llm.calls[1][1][-1]["content"]
+    assert "<<<" in llm.calls[1][1][-1]["content"]
+
+
+def test_two_retries_include_previous_draft_and_recover(content, engine):
+    ex, ti = _input(content, Decision(speak=True, move="point_to_clause", level=2), policy="socratic")
+    ti.switched_theory = True
+    bad1 = "```sql\nSELECT 1 FROM dual\n```"
+    bad2 = "```sql\n" + ex.solution + "\n```"
+    good = "Quel type de jointure permet de garder aussi les clients sans commande ?"
+    llm = FakeLLM([bad1, bad2, good])
+    t = run_turn(ti, llm, lambda q: engine.run(q, ex.dataset), engine.run(ex.solution, ex.dataset), True,
+                 ex.solution, max_regenerations=2)
+    assert t.renderer == "llm" and t.text == good and t.regenerations == 2
+    assert len(t.draft_violations) == 2
+    assert "Active pedagogy switched" in llm.calls[0][1][-1]["content"]
+    assert bad1 in llm.calls[1][1][-1]["content"]
+    assert bad2 in llm.calls[2][1][-1]["content"]
+
+
+def test_level0_clause_and_level4_blank_markers(content, engine):
+    ex = _ex(content)
+    expected = engine.run(ex.solution, ex.dataset)
+    run = lambda q: engine.run(q, ex.dataset)
+    # Ordinary English prose must not false-positive at level 0
+    assert check("Write a first version and we'll start from there. Where does it differ?", 0, None,
+                 run, expected, True, ex.solution).ok
+    # Explicit SQL clause names at level 0 are caught even without a finding spec
+    rep0 = check("Check your GROUP BY and WHERE clauses.", 0, None, run, expected, True, ex.solution)
+    assert not rep0.ok and rep0.level_violation == "names a clause at level 0"
+    # Level 4 completion must keep the blank present
+    comp = "SELECT c.nom, COUNT(k.id) FROM client c ____ GROUP BY c.nom"
+    rep4_miss = check("Try fixing the join yourself.", 4, "needs_outer_join", run, expected, True,
+                      ex.solution, completion=comp)
+    assert not rep4_miss.ok and rep4_miss.level_violation == "missing_completion_blank"
+    rep4_ok = check(f"Complete:\n```sql\n{comp}\n```", 4, "needs_outer_join", run, expected, True,
+                    ex.solution, completion=comp)
+    assert rep4_ok.ok
+
+
+def test_llm_gpt5_uses_completion_tokens():
+    from sqltutor.tutor.llm import _uses_completion_tokens
+    assert _uses_completion_tokens("gpt-5.4-mini")
+    assert _uses_completion_tokens("o3-mini")
+    assert not _uses_completion_tokens("gpt-4.1-mini")
+    assert not _uses_completion_tokens("claude-haiku-5-5")
 
 
 def test_information_mode_sends_state_not_decision(content, engine):
@@ -96,7 +143,7 @@ def test_information_mode_sends_state_not_decision(content, engine):
 
 
 def test_every_template_passes_its_own_markers(content, engine):
-    """Offline mode must never leak or exceed its level, for any theory/level/finding."""
+    """Offline mode must never leak or exceed its level, for any theory/level/finding in FR and EN."""
     from sqltutor.grading.diagnose import completion_clause, completion_problem
     from sqltutor.grading.findings import SPECS
     from sqltutor.pedagogy.moves import render_template
@@ -105,13 +152,14 @@ def test_every_template_passes_its_own_markers(content, engine):
     run = lambda q: engine.run(q, ex.dataset)
     facts = {"missing_example": "(Aline, 0)", "extra_example": "(Bruno, 2)", "n_got": 2, "n_expected": 8,
              "n_got_cols": 1, "n_expected_cols": 2}
-    for th in BOOK.theories.values():
-        for lvl, mv in th.moves.items():
-            for code in SPECS:
-                cp = completion_problem(ex.solution, completion_clause(code, ex.solution)) if lvl == 4 else None
-                txt = render_template(mv, "fr", code, {**facts, "_level": lvl}, True, cp)
-                rep = check(txt, lvl, code, run, expected, ex.ordered, ex.solution)
-                assert not rep.leak, (th.id, lvl, mv, code)
-                if lvl >= 3:
-                    continue
-                assert rep.level_violation is None, (th.id, lvl, mv, code, rep.level_violation, txt)
+    for lang in ("fr", "en"):
+        for th in BOOK.theories.values():
+            for lvl, mv in th.moves.items():
+                for code in SPECS:
+                    cp = completion_problem(ex.solution, completion_clause(code, ex.solution)) if lvl == 4 else None
+                    txt = render_template(mv, lang, code, {**facts, "_level": lvl}, True, cp)
+                    rep = check(txt, lvl, code, run, expected, ex.ordered, ex.solution, completion=cp)
+                    assert not rep.leak, (lang, th.id, lvl, mv, code)
+                    if lvl == 3:
+                        continue
+                    assert rep.level_violation is None, (lang, th.id, lvl, mv, code, rep.level_violation, txt)

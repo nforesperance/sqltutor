@@ -1,0 +1,96 @@
+# Schema of the INF3080 subquery revision exercises (taken by the course from
+# learnsql.fr): concerts, orchestras, members (assets/orchestres-modele.jpg).
+#
+# PLACEHOLDER DATA written for the five questions (the PDF has no data):
+#   - two concerts in 2013, both in Vienne: `= (SELECT city ...)` raises ORA-01427,
+#     IN or DISTINCT works (Q1);
+#   - members with exactly 10 years of experience, and experienced members of
+#     orchestras rated below 8 (Q2);
+#   - positions are singular ('violoniste'); the average violinist wage is 3675 (Q3);
+#   - 'Orchestre de chambre' dates from 1995; later orchestras are rated above and
+#     below 7.5 (Q4);
+#   - every orchestra has members (2 to 5), so "average over the orchestras" has one
+#     reading (Q5).
+id: orchestres
+title: {fr: "Orchestres, concerts et musiciens", en: "Orchestras, concerts and musicians"}
+description:
+  fr: "Chaque concert est donné par un orchestre ; chaque membre (musicien) joue dans un orchestre. rating est une note entre 0 et 10."
+  en: "Each concert is given by one orchestra; each member (musician) plays in one orchestra. rating is a score between 0 and 10."
+source: "INF3080 (UQAM), exercices de révision sur les sous-requêtes (d'après learnsql.fr). Données : substitut, voir l'en-tête."
+diagram:
+  src: orchestres-modele.jpg
+  caption: {fr: "Modèle relationnel (concerts, orchestras, members)", en: "Relational model (concerts, orchestras, members)"}
+  alt: {fr: "Diagramme des tables concerts, orchestras et members", en: "Diagram of the tables concerts, orchestras and members"}
+tables:
+  - name: orchestras
+    description: {fr: "Les orchestres (rating : note entre 0 et 10 ; year : année de création)", en: "Orchestras (rating: score between 0 and 10; year: year founded)"}
+    columns:
+      - {name: id, type: int, pk: true, nullable: false}
+      - {name: name, type: text, size: 32, nullable: false}
+      - {name: rating, type: real, nullable: false}
+      - {name: city_origin, type: text, size: 32, nullable: false}
+      - {name: country_origin, type: text, size: 32, nullable: false}
+      - {name: year, type: int, nullable: false}
+    rows:
+      - [1, "Orchestre de chambre", 7.8, Paris, France, 1995]
+      - [2, "Philharmonie du Nord", 8.6, Berlin, Allemagne, 1982]
+      - [3, "Ensemble baroque", 6.9, Vienne, Autriche, 2001]
+      - [4, "Symphonie urbaine", 8.2, Paris, France, 2003]
+      - [5, "Orchestre des jeunes", 7.6, Prague, Tchequie, 2010]
+      - [6, "Sinfonietta", 9.1, Vienne, Autriche, 1990]
+      - [7, "Orchestre metropolitain", 7.2, Montreal, Canada, 2008]
+
+  - name: concerts
+    description: {fr: "Les concerts : où, quand, la note obtenue, et l'orchestre qui joue", en: "Concerts: where, when, the rating received, and the orchestra playing"}
+    columns:
+      - {name: id, type: int, pk: true, nullable: false}
+      - {name: city, type: text, size: 64, nullable: false}
+      - {name: country, type: text, size: 32, nullable: false}
+      - {name: year, type: int, nullable: false}
+      - {name: rating, type: real, nullable: false}
+      - {name: orchestra_id, type: int, nullable: false, references: orchestras.id}
+    rows:
+      - [1, Paris, France, 2012, 8.1, 1]
+      - [2, Berlin, Allemagne, 2012, 8.9, 2]
+      - [3, Vienne, Autriche, 2013, 7.4, 3]
+      - [4, Vienne, Autriche, 2013, 9.0, 6]
+      - [5, Prague, Tchequie, 2014, 7.7, 5]
+      - [6, Montreal, Canada, 2014, 7.0, 7]
+      - [7, Londres, Royaume-Uni, 2015, 8.5, 2]
+      - [8, Paris, France, 2015, 8.0, 4]
+      - [9, Berlin, Allemagne, 2016, 8.8, 6]
+      - [10, Montreal, Canada, 2016, 7.9, 1]
+
+  - name: members
+    description: {fr: "Les membres (musiciens) : position = instrument joué, wage = salaire, experience en années", en: "Members (musicians): position = instrument played, wage = salary, experience in years"}
+    columns:
+      - {name: id, type: int, pk: true, nullable: false}
+      - {name: name, type: text, size: 64, nullable: false}
+      - {name: position, type: text, size: 32, nullable: false}
+      - {name: experience, type: int, nullable: false}
+      - {name: orchestra_id, type: int, nullable: false, references: orchestras.id}
+      - {name: wage, type: int, nullable: false}
+    rows:
+      - [1, "Alice Martin", violoniste, 12, 1, 3200]
+      - [2, "Bruno Keller", violoncelliste, 8, 1, 2900]
+      - [3, "Chloe Durand", pianiste, 15, 1, 4100]
+      - [4, "Dieter Braun", violoniste, 20, 2, 5200]
+      - [5, "Eva Schmidt", altiste, 11, 2, 4300]
+      - [6, "Felix Wagner", trompettiste, 6, 2, 3500]
+      - [7, "Greta Hoffmann", violoniste, 3, 2, 3000]
+      - [8, "Hans Weber", contrebassiste, 14, 2, 4500]
+      - [9, "Ines Novak", violoniste, 9, 3, 2600]
+      - [10, "Jan Horak", flutiste, 13, 3, 2800]
+      - [11, "Klara Fischer", violoncelliste, 17, 4, 4800]
+      - [12, "Louis Bernard", violoniste, 10, 4, 3900]
+      - [13, "Marie Petit", hautboiste, 4, 4, 3100]
+      - [14, "Nikola Dvorak", violoniste, 2, 5, 2200]
+      - [15, "Olga Svoboda", pianiste, 5, 5, 2500]
+      - [16, "Pavel Cerny", clarinettiste, 12, 5, 2700]
+      - [17, "Quentin Roy", violoniste, 18, 6, 6000]
+      - [18, "Rosa Gruber", harpiste, 22, 6, 5800]
+      - [19, "Stefan Bauer", violoncelliste, 16, 6, 5100]
+      - [20, "Theo Lang", altiste, 7, 6, 4000]
+      - [21, "Ursula Mayer", percussionniste, 25, 6, 5500]
+      - [22, "Victor Gagnon", violoniste, 11, 7, 3300]
+      - [23, "William Tremblay", trompettiste, 9, 7, 3000]

@@ -19,9 +19,23 @@ export interface QueryResult {
 
 export interface TutorTurn { id: string; text: string; level: number | null; trigger: string }
 export interface HelpState { available: boolean; reason: string | null }
-export interface ChatMsg { role: "learner" | "tutor"; text: string; ts?: string }
+export interface ChatMsg { role: "learner" | "tutor"; text: string; ts?: string; turn_id?: string | null; rating?: number | null }
 export interface Column { name: string; type: string; pk: boolean; references: string | null; nullable: boolean }
-export interface Table { name: string; description: string; columns: Column[] }
+export interface ForeignKey { columns: string[]; references: string; ref_columns: string[] }
+export interface Table { name: string; description: string; columns: Column[]; foreign_keys?: ForeignKey[] }
+export interface Figure { src: string; caption: string; alt: string }
+export interface DatasetInfo { id: string; title: string; description: string; diagram: Figure | null }
+
+export interface Question {
+  id: string; kind: "likert" | "choice" | "text" | "number"; prompt: string; scale: number; anchors: string[];
+  multiple: boolean; required: boolean; options: { id: string; label: string }[];
+}
+export interface Questionnaire { id: string; when: "start" | "end" | "after_exercise"; title: string; intro: string; questions: Question[] }
+export interface StudyConfig {
+  consent: { text: string; version: string; required: boolean } | null;
+  rate_tutor_turns: boolean; rating_reasons: string[]; questionnaires: Questionnaire[];
+}
+export interface StudyStatus { consent_answered: boolean; consent: boolean; consent_required: boolean; questionnaires_done: string[] }
 
 export interface CourseView {
   course: { id: string; title: string; dialect: string };
@@ -33,10 +47,12 @@ export interface CourseView {
   next: string | null;
   assessment: { enabled: boolean; pre_done?: boolean; post_done?: boolean; post_open?: boolean };
   engine: { key: string; label: string; personal: boolean; learner_oracle_allowed: boolean };
+  study: StudyStatus;
 }
 
 export interface ExerciseView {
   id: string; unit: string; kcs: string[]; prompt: string; starter: string; ordered: boolean;
+  title: string; source: string | null; figures: Figure[]; dataset: DatasetInfo;
   schema: Table[]; expected: { columns: string[]; rows: unknown[][] } | null;
   status: string; submissions: number; chat: ChatMsg[]; help: HelpState;
 }
@@ -100,6 +116,19 @@ export const api = {
   assessmentAnswer: (phase: string, item_id: string, sql: string) =>
     call("POST", `/api/assessment/${phase}/answer`, { item_id, sql }, L()),
   assessmentFinish: (phase: string) => call("POST", `/api/assessment/${phase}/finish`, undefined, L()),
+  study: (lang: Lang) => call<StudyConfig>("GET", `/api/study?lang=${lang}`),
+  consent: (given: boolean) => call<StudyStatus>("POST", "/api/consent", { given }, L()),
+  answer: (qid: string, answers: Record<string, unknown>, scope = "") =>
+    call("POST", `/api/questionnaires/${qid}`, { scope, answers }, L()),
+  rate: (turn_id: string, value: number, reasons: string[] = []) =>
+    call("POST", "/api/ratings", { turn_id, value, reasons }, L()),
+  telemetry: (events: unknown[], keepalive = false) => {
+    const token = L();
+    if (!token) return Promise.resolve();
+    return fetch("/api/telemetry", { method: "POST", keepalive,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ events }) }).then(() => undefined, () => undefined);
+  },
   oracleConnect: (b: { dsn: string; user: string; password: string }) =>
     call<{ connected: boolean; message?: string; datasets?: any }>("POST", "/api/oracle/connect", b, L()),
   oracleStatus: () => call<any>("GET", "/api/oracle/status", undefined, L()),

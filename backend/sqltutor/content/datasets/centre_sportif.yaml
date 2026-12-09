@@ -1,0 +1,147 @@
+# Sports centre: the dataset of the revision study's pre/post tests (forms A and B
+# in courses/inf3080_revision/assessments.yaml). Never used in practice.
+#
+# Same shape as the university schema the students practise on (a group identified
+# by activity, number and season; enrolments referencing it by that 3-column key; a
+# nullable column; dates), on a new surface, so the tests measure transfer rather
+# than recall of the revision solutions.
+#
+# Diagram: assets/centre_sportif-modele.svg, drawn by tools/dataset_diagram.py (re-run it after a schema change):
+#   python tools/dataset_diagram.py backend/sqltutor/content/datasets/centre_sportif.yaml \
+#     --layout "Activite=1,0 Saison=0,1 Groupe=1,1 Moniteur=2,1 Membre=0,2 Inscription=1,2" \
+#     --out backend/sqltutor/content/datasets/assets/centre_sportif-modele.svg
+#
+# Written for the tests: each row below exists so that one usual mistake gives a
+# different result from the reference (checked by tests/test_assessment_forms.py):
+#   - enrolments on both bounds of each date range, abandoned and not (items 1);
+#   - activities with several groups over two seasons, so joining on part of the key
+#     adds rows (items 2);
+#   - Pelletier has no enrolment and Fortin only abandoned ones; Bouchard leads no
+#     group in season 32025 (items 3);
+#   - Julie Roy shares activities with Marc Roy and Julie Côté; Paul Gagnon with
+#     Lise Gagnon and Paul Lebrun: the De Morgan exclusion error drops them (items 4);
+#   - both Roy live in Laval and both 90-minute activities cost 80, so `= (subquery)`
+#     raises ORA-01427 (items 5);
+#   - every activity has enrolments and every instructor leads a group, so "the
+#     average per activity / instructor" has one reading (items 6).
+id: centre_sportif
+title: {fr: "Centre sportif (activités, groupes, inscriptions)", en: "Sports centre (activities, groups, enrolments)"}
+description:
+  fr: "Les activités d'un centre sportif, leurs groupes par saison et leurs moniteurs, les membres et leurs inscriptions."
+  en: "A sports centre's activities, their groups per season and their instructors, the members and their enrolments."
+source: "Écrit pour les évaluations de l'étude de révision INF3080 (jamais utilisé en pratique)."
+diagram:
+  src: centre_sportif-modele.svg
+  caption: {fr: "Modèle relationnel du centre sportif", en: "Relational model of the sports centre"}
+  alt: {fr: "Diagramme des tables Activite, Saison, Groupe, Moniteur, Membre et Inscription", en: "Diagram of the tables Activite, Saison, Groupe, Moniteur, Membre and Inscription"}
+tables:
+  - name: Activite
+    description: {fr: "Les activités offertes (tarif en dollars, durée d'une séance en minutes)", en: "Activities offered (fee in dollars, session length in minutes)"}
+    columns:
+      - {name: code_activite, type: text, size: 3, pk: true, nullable: false}
+      - {name: nom, type: text, size: 30, nullable: false}
+      - {name: tarif, type: int, nullable: false}
+      - {name: duree_min, type: int, nullable: false}
+    rows:
+      - [NAT, Natation, 120, 60]
+      - [YOG, Yoga, 80, 60]
+      - [BAD, Badminton, 80, 90]
+      - [ESC, Escalade, 80, 90]
+      - [PIL, Pilates, 100, 60]
+      - [TEN, Tennis, 150, 120]
+
+  - name: Saison
+    description: {fr: "Les saisons (32025 = automne 2025, 12026 = hiver 2026)", en: "Seasons (32025 = fall 2025, 12026 = winter 2026)"}
+    columns:
+      - {name: code_saison, type: int, pk: true, nullable: false}
+      - {name: date_debut, type: date, nullable: false}
+      - {name: date_fin, type: date, nullable: false}
+    rows:
+      - [32025, "2025-09-08", "2025-12-12"]
+      - [12026, "2026-01-12", "2026-04-17"]
+
+  - name: Moniteur
+    description: {fr: "Les moniteurs", en: "Instructors"}
+    columns:
+      - {name: code_moniteur, type: text, size: 5, pk: true, nullable: false}
+      - {name: nom, type: text, size: 20, nullable: false}
+      - {name: prenom, type: text, size: 20, nullable: false}
+    rows:
+      - [GAGP1, Gagnon, Paul]
+      - [GAGL1, Gagnon, Lise]
+      - [LEBP1, Lebrun, Paul]
+      - [MORA1, Morin, Anne]
+      - [NGUT1, Nguyen, Thi]
+      - [BOUC1, Bouchard, Claire]
+
+  - name: Groupe
+    description: {fr: "Les groupes : une activité, un numéro de groupe, une saison, et le moniteur qui l'anime", en: "Groups: an activity, a group number, a season, and the instructor who leads it"}
+    columns:
+      - {name: code_activite, type: text, size: 3, pk: true, nullable: false, references: Activite.code_activite}
+      - {name: no_groupe, type: int, pk: true, nullable: false}
+      - {name: code_saison, type: int, pk: true, nullable: false, references: Saison.code_saison}
+      - {name: max_places, type: int, nullable: false}
+      - {name: code_moniteur, type: text, size: 5, nullable: false, references: Moniteur.code_moniteur}
+    rows:
+      - [NAT, 1, 32025, 20, GAGP1]
+      - [NAT, 2, 32025, 20, MORA1]
+      - [NAT, 1, 12026, 20, GAGP1]
+      - [NAT, 2, 12026, 20, GAGL1]
+      - [YOG, 1, 32025, 15, GAGL1]
+      - [YOG, 1, 12026, 15, BOUC1]
+      - [BAD, 1, 32025, 12, LEBP1]
+      - [BAD, 1, 12026, 12, GAGP1]
+      - [BAD, 2, 12026, 12, MORA1]
+      - [ESC, 1, 32025, 10, NGUT1]
+      - [ESC, 2, 12026, 10, NGUT1]
+      - [PIL, 1, 12026, 15, BOUC1]
+      - [TEN, 1, 32025, 8, MORA1]
+      - [TEN, 1, 12026, 8, NGUT1]
+
+  - name: Membre
+    description: {fr: "Les membres (ville absente si elle n'est pas connue)", en: "Members (city missing when unknown)"}
+    columns:
+      - {name: no_membre, type: int, pk: true, nullable: false}
+      - {name: nom, type: text, size: 20, nullable: false}
+      - {name: prenom, type: text, size: 20, nullable: false}
+      - {name: ville, type: text, size: 30}
+    rows:
+      - [1, Roy, Julie, Laval]
+      - [2, Roy, Marc, Laval]
+      - [3, Côté, Julie, Montréal]
+      - [4, Tremblay, Luc, Montréal]
+      - [5, Bélanger, Sara, Longueuil]
+      - [6, Fortin, Éric, null]
+      - [7, Lavoie, Nadia, Laval]
+      - [8, Pelletier, Hugo, Québec]
+      - [9, Girard, Anne, Longueuil]
+
+  - name: Inscription
+    description: {fr: "L'inscription d'un membre à un groupe ; date_abandon est absente tant que l'inscription n'est pas abandonnée", en: "A member's enrolment in a group; date_abandon is missing unless the enrolment was abandoned"}
+    columns:
+      - {name: no_membre, type: int, pk: true, nullable: false, references: Membre.no_membre}
+      - {name: code_activite, type: text, size: 3, pk: true, nullable: false}
+      - {name: no_groupe, type: int, pk: true, nullable: false}
+      - {name: code_saison, type: int, pk: true, nullable: false}
+      - {name: date_inscription, type: date, nullable: false}
+      - {name: date_abandon, type: date}
+    foreign_keys:
+      - {columns: [code_activite, no_groupe, code_saison], references: Groupe, ref_columns: [code_activite, no_groupe, code_saison]}
+    rows:
+      - [1, NAT, 1, 32025, "2025-09-01", null]
+      - [1, YOG, 1, 32025, "2025-09-03", null]
+      - [2, YOG, 1, 32025, "2025-09-02", "2025-10-01"]
+      - [3, NAT, 2, 32025, "2025-08-31", null]
+      - [4, NAT, 1, 32025, "2025-09-04", null]
+      - [5, BAD, 1, 32025, "2025-09-02", null]
+      - [6, ESC, 1, 32025, "2025-09-03", "2025-09-20"]
+      - [7, TEN, 1, 32025, "2025-09-01", null]
+      - [9, YOG, 1, 32025, "2025-08-30", null]
+      - [1, NAT, 1, 12026, "2025-12-10", null]
+      - [2, BAD, 1, 12026, "2025-12-16", null]
+      - [3, YOG, 1, 12026, "2025-12-18", null]
+      - [4, NAT, 1, 12026, "2025-12-20", "2026-02-01"]
+      - [5, TEN, 1, 12026, "2025-12-21", "2026-01-15"]
+      - [6, NAT, 2, 12026, "2025-12-17", "2026-01-10"]
+      - [7, ESC, 2, 12026, "2025-12-14", "2026-02-10"]
+      - [9, PIL, 1, 12026, "2025-12-15", "2026-01-20"]

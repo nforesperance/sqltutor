@@ -26,6 +26,7 @@ def client(tmp_path):
 
 
 def join(c, name="alice", **kw):
+    kw.setdefault("consent", True)
     r = c.post("/api/join", json={"pseudonym": name, "lang": "fr", **kw})
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['token']}"}

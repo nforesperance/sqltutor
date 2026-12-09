@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, auth, type Lang } from "./api";
 import { t } from "./i18n";
 import Workspace from "./learner/Workspace";
@@ -11,6 +11,9 @@ function Join({ onJoined }: { onJoined: () => void }) {
   const [consent, setConsent] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // When the course has a study consent text, consent is asked on its own page after joining.
+  const [studyConsent, setStudyConsent] = useState(false);
+  useEffect(() => { api.study(lang).then((s) => setStudyConsent(!!s.consent), () => setStudyConsent(false)); }, [lang]);
 
   async function go(e: React.FormEvent) {
     e.preventDefault();
@@ -41,10 +44,10 @@ function Join({ onJoined }: { onJoined: () => void }) {
         <label>{t(lang, "code")}
           <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABCD-EFGH" maxLength={16} />
         </label>
-        <label className="check">
+        {!studyConsent && <label className="check">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <span>{t(lang, "consent")}</span>
-        </label>
+        </label>}
         {err && <div className="err">{err}</div>}
         <button className="primary" disabled={busy || (!pseudonym && !code)}>{t(lang, "join")}</button>
       </form>

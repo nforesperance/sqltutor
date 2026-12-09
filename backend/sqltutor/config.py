@@ -12,10 +12,11 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PACKAGE_DIR = Path(__file__).resolve().parent
+REPO_DIR = PACKAGE_DIR.parent.parent
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="SQLTUTOR_", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(REPO_DIR / ".env", ".env"), env_prefix="SQLTUTOR_", extra="ignore")
 
     # Application database (learners, events, state). Postgres in production.
     database_url: str = "sqlite:///./sqltutor.db"
@@ -41,12 +42,16 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-4.1-mini"
     llm_max_tokens: int = 400
     llm_timeout_s: float = 20.0
-    llm_max_regenerations: int = 1  # attempts after a failed marker check, then template fallback
+    llm_max_regenerations: int = 2  # up to 2 verification retries after a failed marker check, then template fallback
 
     # Access control
     teacher_password: str = "change-me"
     open_enrollment: bool = True    # False = participant codes required
     token_ttl_hours: int = 24 * 120
+
+    # Build identifier logged with sessions and exports (e.g. the git commit, set
+    # by the Docker build). Empty: read from git at startup when available.
+    build: str = ""
 
     # Serve the built frontend from this directory if it exists
     static_dir: Path = PACKAGE_DIR.parent.parent / "frontend" / "dist"

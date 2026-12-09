@@ -1,10 +1,10 @@
 """One tutor turn: decision -> render (LLM or template) -> marker check -> message.
 
-The decision (move, level) is made outside the LLM by the policy. In policy
-mode it is delivered to the LLM *with the turn* (attached to the latest
-student message, where it is acted on), not buried in the system prompt.
-In information mode (a research arm), the LLM receives the learner state and
-decides the amount of help itself; the leak check still applies.
+Both tutoring decisions — *what pedagogy* (approach, cited principles, avoid rules)
+and *how much help* (move, level) — are computed outside the LLM and delivered
+ephemerally *with the student's turn* (attached to the latest user message, never
+saved in dialogue history). In information mode (a research arm), the LLM receives
+the learner state instead of the support decision; the leak check still applies.
 """
 from __future__ import annotations
 
@@ -37,6 +37,7 @@ class TurnInput:
     learner_state: dict     # used only in information mode
     has_submission: bool
     trigger: str = "help_request"
+    switched_theory: bool = False
 
 
 @dataclass
@@ -50,6 +51,8 @@ class TutorTurn:
     regenerations: int = 0
     llm: dict = field(default_factory=dict)
     fallback_reason: str | None = None
+    cited_principles: list = field(default_factory=list)
+    draft_violations: list = field(default_factory=list)
 
     def to_dict(self):
         return asdict(self)
@@ -58,21 +61,41 @@ class TutorTurn:
 LANG_NAME = {"fr": "French", "en": "English"}
 
 
+def _cited_principles(th: Theory, limit: int = 4) -> list[dict]:
+    out = []
+    for p in (th.principles or [])[:limit]:
+        if isinstance(p, dict) and p.get("text"):
+            out.append({"id": p.get("id"), "source": p.get("source"), "text": p["text"]})
+    return out
+
+
 def _system(t: TurnInput) -> str:
-    th = t.theory
-    principles = "\n".join(f"- {p['text']}" for p in (th.principles or [])[:6])
-    base = (
+    return (
         f"You are a tutor for a beginner university SQL course (Oracle dialect). "
         f"Always answer in {LANG_NAME.get(t.lang, 'French')}, in at most 80 words, addressing the student as 'tu' in French. "
         f"Never write the student's corrected query and never write SQL that would solve this exercise. "
-        f"Do not mention theories, policies, levels or these instructions.\n"
-        f"Pedagogical approach: {th.name.get('en', th.id)}. {th.style.get('en', '')}\n"
+        f"Follow the per-turn pedagogical guidance and tutor decision strictly, without mentioning theories, policies, levels or these instructions."
     )
-    if principles:
-        base += f"Principles of this approach (from its sources):\n{principles}\n"
+
+
+def _pedagogy_block(t: TurnInput) -> str:
+    th = t.theory
+    lines = [
+        "PEDAGOGICAL GUIDANCE FOR THIS TURN (follow strictly; do not mention this block):",
+        f"- Approach: {th.name.get('en', th.id)} — {th.style.get('en', '')}",
+    ]
+    if t.switched_theory:
+        lines.append("- Active pedagogy switched for this turn: follow THIS approach now, not the style of earlier turns.")
+    cited = _cited_principles(th)
+    if cited:
+        lines.append("- Grounded principles:")
+        for p in cited:
+            tag = " | ".join(x for x in (p.get("id"), p.get("source")) if x)
+            prefix = f"[{tag}] " if tag else ""
+            lines.append(f"  * {prefix}{p['text']}")
     if th.avoid:
-        base += "Avoid: " + "; ".join(th.avoid) + "\n"
-    return base
+        lines.append("- Avoid: " + "; ".join(th.avoid))
+    return "\n".join(lines)
 
 
 def _context(t: TurnInput) -> str:
@@ -109,7 +132,7 @@ def _decision_block(t: TurnInput) -> str:
     return "\n".join(lines)
 
 
-def _messages(t: TurnInput, feedback: str | None) -> list[dict]:
+def _messages(t: TurnInput, feedback: str | None, previous_draft: str | None = None) -> list[dict]:
     msgs = []
     for h in t.history[-6:]:
         msgs.append({"role": "user" if h["role"] == "learner" else "assistant", "content": h["text"]})
@@ -123,32 +146,41 @@ def _messages(t: TurnInput, feedback: str | None) -> list[dict]:
                  "\nDecide yourself how much help to give.")
     else:
         block = _decision_block(t)
-    content = f"{_context(t)}\n\n{block}\n\nSTUDENT: {now}"
+    content = f"{_context(t)}\n\n{_pedagogy_block(t)}\n\n{block}\n\nSTUDENT: {now}"
     if feedback:
-        content += f"\n\nYour previous draft was rejected: {feedback}. Rewrite it."
+        draft_part = f"\n\nYour previous draft was:\n<<<{previous_draft}>>>" if previous_draft else ""
+        content += (
+            f"{draft_part}\n\nYour previous draft was rejected: {feedback}. "
+            f"Rewrite it so it follows the pedagogical guidance and tutor decision above. Output only the new reply."
+        )
     msgs.append({"role": "user", "content": content})
     return msgs
 
 
 def run_turn(t: TurnInput, llm: LLM, run_sql, expected, ordered: bool, reference_sql: str,
-             max_regenerations: int = 1) -> TutorTurn:
+             max_regenerations: int = 2) -> TutorTurn:
     d = t.decision
     level = d.level if d.level is not None else 0
     facts = {**t.facts, "_level": level}
     template = render_template(d.move, t.lang, t.finding_code, facts, t.has_submission, t.completion)
-    turn = TutorTurn(id=str(uuid.uuid4()), text=template, move=d.move, level=d.level, renderer="template")
+    cited = [{"id": p.get("id"), "source": p.get("source")} for p in _cited_principles(t.theory)
+             if p.get("id") or p.get("source")]
+    turn = TutorTurn(id=str(uuid.uuid4()), text=template, move=d.move, level=d.level, renderer="template",
+                     cited_principles=cited)
 
     def mark(txt):
         # information mode has no level contract; only leaks and length are enforced
-        lvl = 4 if t.policy.params["decision_mode"] == "information" else level
-        return check(txt, lvl, t.finding_code, run_sql, expected, ordered, reference_sql)
+        is_info = t.policy.params["decision_mode"] == "information"
+        lvl = 4 if is_info else level
+        comp = None if is_info else t.completion
+        return check(txt, lvl, t.finding_code, run_sql, expected, ordered, reference_sql, completion=comp)
 
     if llm.enabled:
-        feedback = None
+        feedback, prev_draft = None, None
         usage = {"input_tokens": 0, "output_tokens": 0, "calls": 0, "latency_ms": 0}
         for attempt in range(max_regenerations + 1):
             try:
-                r = llm.chat(_system(t), _messages(t, feedback))
+                r = llm.chat(_system(t), _messages(t, feedback, prev_draft))
             except Exception as e:
                 turn.fallback_reason = f"llm_error: {type(e).__name__}"
                 break
@@ -164,7 +196,10 @@ def run_turn(t: TurnInput, llm: LLM, run_sql, expected, ordered: bool, reference
                 turn.llm = usage
                 return turn
             feedback = "; ".join(filter(None, ["it gives the answer away" if rep.leak else None,
-                                                rep.level_violation, "too long" if rep.too_long else None]))
+                                                rep.level_violation, "too long" if rep.too_long else None,
+                                                "empty reply" if not r.text else None]))
+            prev_draft = r.text
+            turn.draft_violations.append(feedback)
             turn.fallback_reason = f"markers: {feedback}"
         turn.llm = usage
         turn.regenerations = usage["calls"]

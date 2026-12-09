@@ -22,7 +22,8 @@ def engine(content):
 
 
 def make_settings(tmp_path: Path, course_dir: Path = COURSE, **kw) -> Settings:
-    return Settings(database_url=f"sqlite:///{tmp_path / 'app.db'}", course_dir=course_dir, **kw)
+    kw.setdefault("llm_provider", "none")
+    return Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'app.db'}", course_dir=course_dir, **kw)
 
 
 @pytest.fixture

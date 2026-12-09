@@ -36,11 +36,13 @@ Rules applied by `decide()` (`pedagogy/policy.py`), each covered by a test:
 | Scaffolding | `elicit_intent` | `prompt_compare` | `point_to_clause` | `worked_example` | `completion_problem` | `confirm` | reactive | 0 | 1–4 | mastery |
 | Self-regulated learning | `plan_monitor` | `plan_monitor` | `socratic_question` | `state_rule` | `completion_problem` | `self_explain` | reactive | 1 | 0–3 | escalate |
 | Socratic method | `elicit_intent` | `socratic_question` | `socratic_question` | `state_rule` | `completion_problem` | `self_explain` | reactive | 0 | 1–3 | escalate |
+| Worked-example instruction | `plan_monitor` | `prompt_compare` | `point_to_clause` | `worked_example` | `completion_problem` | `self_explain` | reactive | 0 | 3–4 | mastery |
 <!-- THEORIES:END -->
 
-A pack (`backend/sqltutor/pedagogy/theories/<id>.yaml`) declares: `sources`, `summary`, `principles` (shown to the
-LLM; six packs import theirs with source and quote from the pedagraph graphs via `tools/import_pedagraph.py`),
-`style` (renderer instruction), `moves` for levels 0–4, `on_success`, `defaults` (policy parameters) and `avoid`.
+A pack (`backend/sqltutor/pedagogy/theories/<id>.yaml`) declares: `sources`, `summary`, `principles` (delivered
+ephemerally at the student's turn alongside the support decision; seven packs import theirs with source and quote from
+the pedagraph graphs via `tools/import_pedagraph.py`), `style` (renderer instruction), `moves` for levels 0–4,
+`on_success`, `defaults` (policy parameters) and `avoid`.
 Loading fails if a move is used outside its allowed levels or a level is missing.
 
 ## Policies
@@ -71,7 +73,7 @@ parameter and asserts that the decision differs; a parameter with no effect fail
 `switching.yaml` holds activation rules evaluated after each wrong submission. Conditions use
 `{fact, op, value}`, `all`, `any`, `not` over these facts: `consecutive_failures`, `failures`, `submissions`,
 `help_count`, `last_help_level`, `last_finding`, `last_finding_kc`, `last_error_category`, `mastery`,
-`time_on_task_s`, `subgroup`, `exercise`, `unit`, `kc`, `policy`, `theory`, `success_rate`. Unknown facts are
+`time_on_task_s`, `subgroup`, `exercise`, `unit`, `kc`, `difficulty`, `policy`, `theory`, `success_rate`. Unknown facts are
 rejected at start-up.
 
 The safety envelope applies to every rule: at most `max_switches_per_exercise` switches, at least

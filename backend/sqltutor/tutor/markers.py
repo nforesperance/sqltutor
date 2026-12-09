@@ -21,7 +21,22 @@ from ..grading.findings import SPECS
 CODE_BLOCK = re.compile(r"```(?:sql)?\s*(.*?)```", re.S | re.I)
 INLINE = re.compile(r"`([^`]{8,})`")
 SQL_LINE = re.compile(r"(?im)^\s*((?:select|with)\b.*?)(?:\n\s*\n|\Z)", re.S)
-SQL_KEYWORDS = re.compile(r"\b(select|from|where|group\s+by|having|order\s+by|join)\b", re.I)
+# Distinguish real SQL clause references from ordinary English prose ("from there", "where does..."):
+SQL_CLAUSE_UPPER = re.compile(
+    r"\b(SELECT|FROM|WHERE|GROUP\s+BY|HAVING|ORDER\s+BY|JOIN|LEFT\s+JOIN|INNER\s+JOIN|OUTER\s+JOIN|DISTINCT)\b"
+)
+SQL_CLAUSE_MULTI = re.compile(
+    r"\b(group\s+by|order\s+by|left\s+join|inner\s+join|outer\s+join|right\s+join|full\s+join|cross\s+join)\b",
+    re.I,
+)
+SQL_CLAUSE_NAMED = re.compile(
+    r"(?:`(select|from|where|having|join|distinct|group\s+by|order\s+by)`|\bclause\s+(select|from|where|having|join|group|order)\b)",
+    re.I,
+)
+
+
+def _names_sql_clause(text: str) -> bool:
+    return bool(SQL_CLAUSE_UPPER.search(text) or SQL_CLAUSE_MULTI.search(text) or SQL_CLAUSE_NAMED.search(text))
 
 
 @dataclass
@@ -51,7 +66,7 @@ def _norm_sql(s: str) -> str:
 
 
 def check(text: str, level: int, finding_code: str | None, run_sql, expected, ordered: bool,
-          reference_sql: str, max_words: int = 160) -> MarkerReport:
+          reference_sql: str, max_words: int = 160, completion: str | None = None) -> MarkerReport:
     """`run_sql(sql) -> QueryResult` executes on the learner's engine."""
     rep = MarkerReport(ok=True)
     frags = sql_fragments(text)
@@ -78,8 +93,10 @@ def check(text: str, level: int, finding_code: str | None, run_sql, expected, or
             re.search(rf"\b{re.escape(k)}\b", text) if k.isupper() else k in low)]
         if hits:
             rep.level_violation = rep.level_violation or f"reveals {hits} at level {level}"
-    if level == 0 and SQL_KEYWORDS.search(text) and spec is not None:
+    if level == 0 and _names_sql_clause(text):
         rep.level_violation = rep.level_violation or "names a clause at level 0"
+    if level == 4 and completion and "____" in completion and "____" not in text:
+        rep.level_violation = rep.level_violation or "missing_completion_blank"
     if len(text.split()) > max_words:
         rep.too_long = True
     rep.ok = not rep.leak and rep.level_violation is None and not rep.too_long

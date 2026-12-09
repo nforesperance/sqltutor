@@ -148,6 +148,29 @@ class AssessmentResponse(Base):
     submitted_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class QuestionnaireResponse(Base):
+    """Answers to a study questionnaire. scope = "" for start/end questionnaires,
+    the exercise id for after_exercise ones. The event log keeps every submission;
+    this table holds the last one, to know what is done."""
+    __tablename__ = "questionnaire_responses"
+    learner_id: Mapped[str] = mapped_column(ForeignKey("learners.id"), primary_key=True)
+    questionnaire_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    scope: Mapped[str] = mapped_column(String(64), primary_key=True, default="")
+    answers: Mapped[dict] = mapped_column(JSON)
+    submitted_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class TurnRating(Base):
+    """A learner's rating of one tutor message (last rating kept; all are logged)."""
+    __tablename__ = "turn_ratings"
+    learner_id: Mapped[str] = mapped_column(ForeignKey("learners.id"), primary_key=True)
+    turn_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    exercise_id: Mapped[str] = mapped_column(String(32))
+    value: Mapped[int] = mapped_column(Integer)                 # +1 helpful, -1 not helpful
+    reasons: Mapped[list] = mapped_column(JSON, default=list)
+    rated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Setting(Base):
     """Live, teacher-editable settings (assignments, bounds, availability)."""
     __tablename__ = "settings"

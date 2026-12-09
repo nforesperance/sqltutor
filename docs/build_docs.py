@@ -80,6 +80,11 @@ def emitted_events() -> set[str]:
     out = set()
     for p in PKG.rglob("*.py"):
         out |= set(re.findall(r'log\(db, "([A-Z_]+)"', p.read_text(encoding="utf-8")))
+    # client telemetry types are logged dynamically; the whitelist lives in service.TELEMETRY_TYPES
+    m = re.search(r"^TELEMETRY_TYPES = \{(.*?)^\}", (PKG / "service.py").read_text(encoding="utf-8"), re.S | re.M)
+    if not m:
+        fail("TELEMETRY_TYPES not found in service.py")
+    out |= set(re.findall(r'^\s*"([A-Z_]+)":', m.group(1), re.M))
     return out
 
 

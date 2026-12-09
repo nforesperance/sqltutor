@@ -44,10 +44,9 @@ def ddl_oracle(ds: Dataset) -> list[str]:
         pks = [c.name for c in t.columns if c.pk]
         if pks:
             cols.append(f"CONSTRAINT pk_{t.name} PRIMARY KEY ({', '.join(pks)})")
-        for c in t.columns:
-            if c.references:
-                rt, rc = c.references.split(".")
-                cols.append(f"CONSTRAINT fk_{t.name}_{c.name} FOREIGN KEY ({c.name}) REFERENCES {rt}({rc})")
+        for i, fk in enumerate(t.fks(), 1):
+            cols.append(f"CONSTRAINT fk_{t.name}_{i} FOREIGN KEY ({', '.join(fk.columns)}) "
+                        f"REFERENCES {fk.references}({', '.join(fk.ref_columns)})")
         stmts.append(f"CREATE TABLE {t.name} (" + ", ".join(cols) + ")")
     return stmts
 

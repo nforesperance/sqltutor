@@ -33,7 +33,7 @@ PARAMS = ("initiative", "proactive_after_failures", "help_gate_attempts", "start
           "level_rule", "mastery_cuts", "feedback_detail", "on_success", "decision_mode", "moves")
 
 DEFAULT_PARAMS = dict(initiative="reactive", proactive_after_failures=0, help_gate_attempts=0,
-                      start_level=1, max_level=4, level_rule="escalate", mastery_cuts=[0.35, 0.55, 0.75],
+                      start_level=1, max_level=4, level_rule="escalate", mastery_cuts=[0.35, 0.65, 0.85],
                       feedback_detail="symptom", on_success="confirm", decision_mode="policy", moves={})
 
 ALLOWED = {
@@ -181,6 +181,7 @@ class TurnContext:
     submissions_since_help: int = 0
     seconds_since_help: float | None = None
     mastery: float = 0.2            # tracer mastery of the focus KC
+    difficulty: int = 1             # exercise difficulty tier (1 = easy, 2 = medium, 3 = hard)
     contingent_level: int | None = None   # Wood & Wood running level for the focus KC
     has_diagnosis: bool = False
     bounds: dict = field(default_factory=dict)   # teacher bounds (override policy, only restrict)
@@ -198,9 +199,15 @@ class Decision:
         return asdict(self)
 
 
-def level_from_mastery(m: float, cuts) -> int:
+def level_from_mastery(m: float, cuts, difficulty: int = 1) -> int:
+    """Map calibrated mastery to a support level (0-3), optionally adjusting for item difficulty.
+
+    Higher difficulty lowers effective mastery modestly (monotone in both mastery and difficulty),
+    matching Paper C v2's finding that combining skill state with item difficulty improves targeting.
+    """
     c1, c2, c3 = cuts
-    return 3 if m < c1 else 2 if m < c2 else 1 if m < c3 else 0
+    eff = max(0.0, m - 0.08 * max(0, int(difficulty) - 1))
+    return 3 if eff < c1 else 2 if eff < c2 else 1 if eff < c3 else 0
 
 
 def _ceiling(pol: EffectivePolicy, bounds: dict) -> int:
@@ -229,9 +236,9 @@ def _help_level(pol: EffectivePolicy, ctx: TurnContext, escalate: bool, reasons:
         lvl = step(p["start_level"])
         reasons.append(f"level_rule=escalate: start {p['start_level']}, last {last} -> {lvl}")
     elif rule == "mastery":
-        base = level_from_mastery(ctx.mastery, p["mastery_cuts"])
+        base = level_from_mastery(ctx.mastery, p["mastery_cuts"], ctx.difficulty)
         lvl = step(base)
-        reasons.append(f"level_rule=mastery: mastery {ctx.mastery:.2f} -> base {base}, last {last} -> {lvl}")
+        reasons.append(f"level_rule=mastery: mastery {ctx.mastery:.2f} (diff {ctx.difficulty}) -> base {base}, last {last} -> {lvl}")
     else:  # contingent
         lvl = ctx.contingent_level if ctx.contingent_level is not None else p["start_level"]
         reasons.append(f"level_rule=contingent: running level {lvl}")

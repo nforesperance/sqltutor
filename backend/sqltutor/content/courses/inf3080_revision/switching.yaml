@@ -1,0 +1,37 @@
+# Theory switching: activation rules evaluated after every graded submission.
+# A rule that fires switches the learner's policy for the rest of the exercise.
+#
+# Safety envelope (enforced in code, cannot be turned off per rule):
+#   - no switch to a policy with less support while the learner is failing
+#     (>= 2 consecutive failures);
+#   - at most `max_switches_per_exercise` switches per exercise;
+#   - at least `cooldown_submissions` submissions between two switches.
+# A refused switch is logged (SWITCH_BLOCKED) with its reason.
+envelope:
+  max_switches_per_exercise: 2
+  cooldown_submissions: 2
+rules:
+  - id: R1
+    active: false
+    priority: 30
+    note: "Deux échecs consécutifs : passer au guidage proactif."
+    when: {fact: consecutive_failures, op: ">=", value: 2}
+    to: guided
+  - id: R2
+    active: false
+    priority: 20
+    note: "Erreur de regroupement qui persiste après une aide : nommer la contrainte."
+    when:
+      all:
+        - {fact: last_finding_kc, op: "=", value: group_by}
+        - {fact: help_count, op: ">=", value: 1}
+    to: constraint
+  - id: R3
+    active: false
+    priority: 10
+    note: "Apprenant rapide et sûr : retirer le guidage."
+    when:
+      all:
+        - {fact: mastery, op: ">=", value: 0.8}
+        - {fact: help_count, op: "=", value: 0}
+    to: minimal

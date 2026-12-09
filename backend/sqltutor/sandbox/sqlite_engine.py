@@ -33,10 +33,8 @@ def ddl_sqlite(ds: Dataset) -> str:
         pks = [c.name for c in t.columns if c.pk]
         if pks:
             cols.append(f"PRIMARY KEY ({', '.join(pks)})")
-        for c in t.columns:
-            if c.references:
-                rt, rc = c.references.split(".")
-                cols.append(f"FOREIGN KEY ({c.name}) REFERENCES {rt}({rc})")
+        for fk in t.fks():
+            cols.append(f"FOREIGN KEY ({', '.join(fk.columns)}) REFERENCES {fk.references}({', '.join(fk.ref_columns)})")
         out.append(f"CREATE TABLE {t.name} (\n  " + ",\n  ".join(cols) + "\n);")
     out.append("CREATE TABLE dual (dummy TEXT); INSERT INTO dual VALUES ('X');")
     return "\n".join(out)
@@ -144,7 +142,29 @@ def ora_pad(left):
     return pad
 
 
-def _register(cx: sqlite3.Connection):
+class _Single:
+    """ORA_SCALAR(): the value of a subquery that must return one row. A second
+    row sets a flag on the connection's state and fails the statement."""
+    state: dict = {}
+
+    def __init__(self):
+        self.n, self.v = 0, None
+
+    def step(self, v):
+        self.n += 1
+        if self.n > 1:
+            self.state["ora_01427"] = True
+            raise ValueError("ORA-01427")
+        self.v = v
+
+    def finalize(self):
+        return self.v
+
+
+def _register(cx: sqlite3.Connection) -> dict:
+    """Register Oracle UDFs; returns the connection's state (flags set by UDFs)."""
+    state: dict = {}
+    cx.create_aggregate("ORA_SCALAR", 1, type("_SingleBound", (_Single,), {"state": state}))
     cx.create_function("ORA_TO_CHAR", -1, ora_to_char, deterministic=True)
     cx.create_function("ORA_TO_DATE", -1, ora_to_date, deterministic=True)
     cx.create_function("TRUNC", -1, ora_trunc, deterministic=True)
@@ -153,6 +173,7 @@ def _register(cx: sqlite3.Connection):
     cx.create_function("LPAD", -1, ora_pad(True), deterministic=True)
     cx.create_function("RPAD", -1, ora_pad(False), deterministic=True)
     cx.create_function("INITCAP", 1, lambda s: None if s is None else str(s).title(), deterministic=True)
+    return state
 
 
 # --------------------------------------------------------------- engine
@@ -204,13 +225,13 @@ class SQLiteEngine:
         cx.commit()
         return cx
 
-    def _fresh(self, dataset_id: str) -> sqlite3.Connection:
+    def _fresh(self, dataset_id: str) -> tuple[sqlite3.Connection, dict]:
         cx = sqlite3.connect(":memory:")
         with self._lock:
             self._masters[dataset_id].backup(cx)
-        _register(cx)
+        state = _register(cx)
         cx.set_authorizer(_authorizer)
-        return cx
+        return cx, state
 
     def run(self, sql: str, dataset_id: str) -> QueryResult:
         t0 = time.perf_counter()
@@ -223,7 +244,7 @@ class SQLiteEngine:
             r.notes = prep.notes + r.notes
             r.elapsed_ms = int((time.perf_counter() - t0) * 1000)
             return r
-        cx = self._fresh(dataset_id)
+        cx, state = self._fresh(dataset_id)
         deadline = time.perf_counter() + self.timeout_ms / 1000
         cx.set_progress_handler(lambda: 1 if time.perf_counter() > deadline else 0, 2000)
         try:
@@ -236,6 +257,10 @@ class SQLiteEngine:
                                engine=self.key, emulated=emulated, notes=prep.notes,
                                elapsed_ms=int((time.perf_counter() - t0) * 1000))
         except sqlite3.Error as e:
+            if state.get("ora_01427"):
+                return error("subquery_multiple_rows", "ORA-01427: single-row subquery returns more than one row",
+                             "ORA-01427", engine=self.key, emulated=emulated,
+                             elapsed_ms=int((time.perf_counter() - t0) * 1000))
             cat = _sqlite_category(str(e))
             msg = ("Délai dépassé : la requête a été interrompue." if cat == "timeout" else str(e))
             return error(cat, msg, engine=self.key, emulated=emulated,

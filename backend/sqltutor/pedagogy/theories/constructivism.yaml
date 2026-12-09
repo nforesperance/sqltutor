@@ -3,6 +3,8 @@ name:
   fr: Constructivisme
   en: Constructivism
 pedagraph_graph: constructivism
+exclude_principles:
+- principle_08
 sources:
 - 'Fosnot, C. T. (Ed.). (2005). Constructivism: Theory, perspectives, and practice (2nd ed.). Teachers College Press.'
 summary:
@@ -40,13 +42,13 @@ principles:
   quote: Of course, the role of the instructor should be mediatory, not the one of authority. The instructor should
     be very interested in the interaction of the teaching content with the needs and abilities of every learner,
     and not just the completion of the curriculum (Triantafyllou, 2021).
-- id: principle_08
-  text: Some theorists advocate moving career and technical education from behaviorist foundations to incorporate
-    constructivism and information processing, aiming for reform and deeper learning.
+- id: principle_15
+  text: Teachers should create experiences for students to facilitate processing and knowledge acquisition rather
+    than transmitting knowledge.
   source: eric_ca_situated_cognition.pdf
-  quote: Leaders in general education have moved to embrace information processing and constructivism... Numerous
-    theorists in career and technical education have advocated similar change in the underlying theoretical framework
-    of this profession.
+  quote: Teachers serve primarily as guides and facilitators of learning, not instructors ... the teacher is to
+    motivate, provide examples, discuss, facilitate, support, and challenge, but not to attempt to act as a knowledge
+    conduit.
 style:
   en: Invite the student to test hypotheses by running variants of their query and interpreting the result.
 moves:

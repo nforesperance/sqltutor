@@ -1,0 +1,237 @@
+# SQL exercises of the INF3080 revision material. Prompts follow the PDFs; where
+# the PDF's statement or solution could not be used as is, `note` says why and
+# what changed (also listed in docs/revision-study.md). Rule checked by tests:
+# `ordered: true` iff the prompt asks for an order.
+
+# ---------------------------------------------------------------- S2: university
+- id: R1
+  unit: S2
+  kcs: [distinct, nulls]
+  dataset: universite
+  title: {fr: "Requête 1", en: "Query 1"}
+  source: "INF3080 révision, série 2, requête 1"
+  prompt:
+    fr: "Afficher les codes (codeProgramme) des différents programmes des étudiants."
+    en: "Display the codes (codeProgramme) of the different programmes of the students."
+  solution: "SELECT DISTINCT codeProgramme FROM Etudiant"
+  accepted:
+    - "SELECT DISTINCT codeProgramme FROM Etudiant WHERE codeProgramme IS NOT NULL"
+  note: >-
+    The PDF's statement and the diagram say code_programme, but the instructor's script creates
+    codeProgramme (as the PDF's solution writes it): the statement names the real column.
+    Three students have no programme: listing NULL as a programme or leaving it out are both accepted.
+
+- id: R2
+  unit: S2
+  kcs: [group_by, aggregate, nulls]
+  dataset: universite
+  title: {fr: "Requête 2", en: "Query 2"}
+  source: "INF3080 révision, série 2, requête 2"
+  prompt:
+    fr: "Compter le nombre d'étudiants pour chaque programme. Afficher le code programme et le nombre d'étudiants du programme."
+    en: "Count the number of students in each programme. Display the programme code and the number of students in the programme."
+  solution: "SELECT codeProgramme, COUNT(codeProgramme) AS Nombre FROM Etudiant GROUP BY codeProgramme"
+  accepted:
+    - "SELECT codeProgramme, COUNT(*) FROM Etudiant GROUP BY codeProgramme"
+    - "SELECT codeProgramme, COUNT(*) FROM Etudiant WHERE codeProgramme IS NOT NULL GROUP BY codeProgramme"
+  note: >-
+    PDF solution as printed. COUNT(codeProgramme) gives the NULL group a count of 0, COUNT(*) gives
+    3 (three students have no programme); the prompt does not decide, so the three readings (NULL
+    group counted 0, counted 3, or left out) are accepted. The expected tab shows the PDF's.
+
+- id: R3
+  unit: S2
+  kcs: [where]
+  dataset: universite
+  difficulty: 2
+  title: {fr: "Requête 3", en: "Query 3"}
+  source: "INF3080 révision, série 2, requête 3"
+  prompt:
+    fr: "Donner toutes les inscriptions entre les dates du 19 août 2003 et le 20 août 2003 incluses (date_inscription). Afficher toutes les colonnes de la table Inscription."
+    en: "Give all the enrolments between 19 August 2003 and 20 August 2003 inclusive (date_inscription). Display all the columns of the Inscription table."
+  solution: >-
+    SELECT * FROM Inscription
+    WHERE date_inscription >= TO_DATE('2003-08-19', 'YYYY-MM-DD')
+    AND date_inscription <= TO_DATE('2003-08-20', 'YYYY-MM-DD')
+
+- id: R4
+  unit: S2
+  kcs: [outer_join, order]
+  dataset: universite
+  ordered: true
+  difficulty: 2
+  title: {fr: "Requête 4", en: "Query 4"}
+  source: "INF3080 révision, série 2, requête 4"
+  prompt:
+    fr: "Lister tous les étudiants et leurs inscriptions, incluant ceux qui ne sont inscrits dans aucun cours. Afficher le code permanent, le nom et le prénom de l'étudiant, le sigle du cours, le numéro de groupe et le code de la session. Trier par code permanent."
+    en: "List all the students and their enrolments, including those enrolled in no course. Display the student's permanent code, last name and first name, the course code, the group number and the term code. Sort by permanent code."
+  solution: >-
+    SELECT E.code_permanent, E.nom, E.prenom, I.sigle, I.no_groupe, I.code_session
+    FROM Etudiant E LEFT JOIN Inscription I ON E.code_permanent = I.code_permanent
+    ORDER BY E.code_permanent
+  note: "Rows of the same student may come in any order: only the sort key is checked."
+
+- id: R5
+  unit: S2
+  kcs: [inner_join, where]
+  dataset: universite
+  difficulty: 2
+  title: {fr: "Requête 5", en: "Query 5"}
+  source: "INF3080 révision, série 2, requête 5"
+  prompt:
+    fr: "Lister les étudiants inscrits au cours INF1110, pour toutes les sessions et tous les groupes. Afficher le sigle, le numéro du groupe, le code de la session, le code permanent, le nom et le prénom de l'étudiant et sa note."
+    en: "List the students enrolled in INF1110, for every term and every group. Display the course code, the group number, the term code, the student's permanent code, last name and first name, and their grade."
+  solution: >-
+    SELECT GP.sigle, GP.no_groupe, GP.code_session, E.code_permanent, E.nom, E.prenom, I.note
+    FROM GroupeCours GP
+    INNER JOIN Inscription I ON GP.sigle = I.sigle AND GP.no_groupe = I.no_groupe AND GP.code_session = I.code_session
+    INNER JOIN Etudiant E ON E.code_permanent = I.code_permanent
+    WHERE I.sigle = 'INF1110'
+  note: >-
+    The PDF's statement says "pour une session donnée et un groupe donné", then its note says all
+    sessions and groups (which the solution does): merged into one statement.
+
+- id: R6
+  unit: S2
+  kcs: [inner_join, distinct, where]
+  dataset: universite
+  difficulty: 2
+  title: {fr: "Requête 6", en: "Query 6"}
+  source: "INF3080 révision, série 2, requête 6"
+  prompt:
+    fr: "Afficher le code, le nom et le prénom des professeurs qui enseignent le cours INF1110."
+    en: "Display the code, last name and first name of the professors who teach INF1110."
+  solution: >-
+    SELECT DISTINCT P.code_professeur, P.nom, P.prenom FROM Professeur P
+    INNER JOIN GroupeCours GP ON GP.code_professeur = P.code_professeur
+    WHERE GP.sigle = 'INF1110'
+
+- id: R7
+  unit: S2
+  kcs: [subquery, inner_join, distinct]
+  dataset: universite
+  difficulty: 3
+  title: {fr: "Requête 7", en: "Query 7"}
+  source: "INF3080 révision, série 2, requête 7"
+  prompt:
+    fr: "Afficher le code, le nom et le prénom des professeurs qui enseignent au moins un des cours qu'enseigne Evariste Galois (Galois lui-même exclu). Une seule requête."
+    en: "Display the code, last name and first name of the professors who teach at least one of the courses taught by Evariste Galois (Galois himself excluded). One query only."
+  solution: >-
+    SELECT DISTINCT P.code_professeur, P.nom, P.prenom
+    FROM Professeur P INNER JOIN GroupeCours GP ON GP.code_professeur = P.code_professeur
+    WHERE GP.sigle IN (SELECT G2.sigle FROM GroupeCours G2
+                       INNER JOIN Professeur P2 ON P2.code_professeur = G2.code_professeur
+                       WHERE P2.nom = 'Galois' AND P2.prenom = 'Evariste')
+    AND NOT (P.nom = 'Galois' AND P.prenom = 'Evariste')
+  note: >-
+    The PDF's solution (1) also displays GP.sigle, which the statement does not ask for, and
+    (2) excludes Galois with `P.nom <> 'Galois' AND P.prenom <> 'Evariste'`, which also excludes
+    every other Galois and every other Evariste (De Morgan: the negation of
+    `nom = 'Galois' AND prenom = 'Evariste'` is an OR). The instructor's data has no other Galois
+    or Evariste, so that solution still gives the right rows here and is graded correct: the tutor
+    cannot tell it apart from a correct exclusion. "Les mêmes cours" is read as "at least one of the same courses", as the PDF's solution
+    does; the other reading (all of his courses) is a relational division, not this exercise.
+
+- id: R8
+  unit: S2
+  kcs: [outer_join, subquery, group_by, distinct, order]
+  dataset: universite
+  ordered: true
+  difficulty: 3
+  title: {fr: "Requête 8 (ajoutée)", en: "Query 8 (added)"}
+  source: "Ajoutée : version SQL de l'exercice 3 de la partie PL/SQL (fonction FUNC_Nombre_credits_reussi)"
+  prompt:
+    fr: "Pour chaque étudiant, afficher le code permanent, le nom, le prénom et le nombre total de crédits des cours réussis. Un cours est réussi s'il n'a pas été abandonné et si la note est supérieure ou égale à 60 ; un cours réussi plusieurs fois ne compte qu'une fois ; un étudiant sans cours réussi a 0 crédit. Trier par nom."
+    en: "For each student, display the permanent code, last name, first name and the total credits of the courses passed. A course is passed if it was not abandoned and the grade is at least 60; a course passed several times counts once; a student with no course passed has 0 credits. Sort by last name."
+  solution: >-
+    SELECT e.code_permanent, e.nom, e.prenom, NVL(SUM(c.nb_credits), 0) AS nbre_total_credits
+    FROM Etudiant e
+    LEFT JOIN (SELECT DISTINCT code_permanent, sigle FROM Inscription
+               WHERE note >= 60 AND date_abandon IS NULL) r ON r.code_permanent = e.code_permanent
+    LEFT JOIN Cours c ON c.sigle = r.sigle
+    GROUP BY e.code_permanent, e.nom, e.prenom
+    ORDER BY e.nom
+  note: >-
+    Not in the PDF. Bridges to the PL/SQL function of exercise 3: its expected result is the
+    table printed in the PDF (same totals per student).
+
+# ---------------------------------------------------------------- SQ: subqueries
+- id: Q1
+  unit: SQ
+  kcs: [subquery]
+  dataset: orchestres
+  title: {fr: "Question 1", en: "Question 1"}
+  source: "INF3080 révision, sous-requêtes, question 1"
+  prompt:
+    fr: "Déterminer (par leur nom) tous les orchestres dont la ville d'origine est celle où il y a eu un concert en 2013. Noter qu'il y a eu une seule ville où un concert a eu lieu en 2013."
+    en: "Find (by name) all the orchestras whose home city is the one where a concert took place in 2013. Note that there was only one city where a concert took place in 2013."
+  solution: "SELECT name FROM orchestras WHERE city_origin IN (SELECT city FROM concerts WHERE year = 2013)"
+  note: >-
+    Two concerts took place in that city in 2013: `= (SELECT city ...)` raises ORA-01427, as on
+    Oracle; `IN` or `= (SELECT DISTINCT city ...)` work.
+
+- id: Q2
+  unit: SQ
+  kcs: [subquery, where]
+  dataset: orchestres
+  difficulty: 2
+  title: {fr: "Question 2", en: "Question 2"}
+  source: "INF3080 révision, sous-requêtes, question 2"
+  prompt:
+    fr: "Déterminer les noms et les positions (c'est-à-dire l'instrument joué) de tous les membres d'orchestre qui ont plus de 10 ans d'expérience et qui n'appartiennent pas à des orchestres dont la note est inférieure à 8."
+    en: "Find the names and positions (that is, the instrument played) of all the orchestra members with more than 10 years of experience who do not belong to orchestras rated below 8."
+  solution: >-
+    SELECT name, position FROM members
+    WHERE experience > 10
+    AND orchestra_id NOT IN (SELECT id FROM orchestras WHERE rating < 8.0)
+
+- id: Q3
+  unit: SQ
+  kcs: [subquery, aggregate]
+  dataset: orchestres
+  difficulty: 2
+  title: {fr: "Question 3", en: "Question 3"}
+  source: "INF3080 révision, sous-requêtes, question 3"
+  prompt:
+    fr: "Déterminer les membres (le nom et la position) qui gagnent plus que le salaire moyen de tous les violonistes. Note : la position des violonistes vaut 'violoniste'."
+    en: "Find the members (name and position) who earn more than the average wage of all the violinists. Note: the violinists' position is 'violoniste'."
+  solution: >-
+    SELECT name, position FROM members
+    WHERE wage > (SELECT AVG(wage) FROM members WHERE position = 'violoniste')
+  note: "The PDF's note says « violonistes » while its solution uses 'violoniste': the statement now gives the value."
+
+- id: Q4
+  unit: SQ
+  kcs: [subquery, where]
+  dataset: orchestres
+  difficulty: 2
+  title: {fr: "Question 4", en: "Question 4"}
+  source: "INF3080 révision, sous-requêtes, question 4"
+  prompt:
+    fr: "Déterminer les orchestres (toutes les colonnes) qui ont été créés après l'orchestre nommé 'Orchestre de chambre' et qui ont une note supérieure à 7.5."
+    en: "Find the orchestras (all columns) founded after the orchestra named 'Orchestre de chambre' and rated above 7.5."
+  solution: >-
+    SELECT * FROM orchestras
+    WHERE year > (SELECT year FROM orchestras WHERE name = 'Orchestre de chambre')
+    AND rating > 7.5
+
+- id: Q5
+  unit: SQ
+  kcs: [subquery, having, group_by, inner_join]
+  dataset: orchestres
+  difficulty: 3
+  title: {fr: "Question 5", en: "Question 5"}
+  source: "INF3080 révision, sous-requêtes, question 5"
+  prompt:
+    fr: "Indiquer le nom et le nombre de membres de chaque orchestre dont le nombre de membres est supérieur à la moyenne du nombre de membres des orchestres."
+    en: "Give the name and the number of members of each orchestra whose number of members is above the average number of members of the orchestras."
+  solution: >-
+    SELECT o.name, COUNT(m.id) FROM orchestras o
+    JOIN members m ON o.id = m.orchestra_id
+    GROUP BY o.name
+    HAVING COUNT(m.id) > (SELECT AVG(COUNT(id)) FROM members GROUP BY orchestra_id)
+  note: >-
+    The PDF's solution (from learnsql, PostgreSQL) is not valid Oracle: `FROM (...) AS d` raises
+    ORA-00933 (no AS before a table alias) and `d.count` names no column. Rewritten with Oracle's
+    nested aggregate AVG(COUNT(id)); the derived-table form `(SELECT AVG(n) FROM (SELECT COUNT(id) n
+    FROM members GROUP BY orchestra_id))` is also correct.

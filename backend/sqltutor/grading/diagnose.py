@@ -19,6 +19,7 @@ import sqlglot.expressions as exp
 
 from ..content.models import Dataset
 from ..sandbox.base import QueryResult
+from ..sandbox.oracle_rules import table_alias_as_violation
 from .compare import Comparison
 from .findings import ERROR_TO_FINDING, SPECS
 
@@ -68,6 +69,7 @@ class Features:
     has_subquery: bool = False
     null_equality: bool = False
     select_aliases: list[str] = field(default_factory=list)
+    eq_pairs: list = field(default_factory=list)          # (alias, col, alias, col) equalities in ON/WHERE
 
 
 def _agg_name(a: exp.AggFunc) -> str:
@@ -125,6 +127,7 @@ def features(sql: str, dialect: str = "oracle") -> Features:
             f.joins.append("inner")
         if on is not None:
             edges += _eq_edges(on)
+            f.eq_pairs += _eq_pairs(on)
         if j.args.get("using"):
             edges.append(("*using*", "*using*"))
 
@@ -132,6 +135,7 @@ def features(sql: str, dialect: str = "oracle") -> Features:
     if where is not None:
         f.has_where = True
         edges += _eq_edges(where.this)
+        f.eq_pairs += _eq_pairs(where.this)
         for c in where.find_all(exp.Column):
             if not c.find_ancestor(exp.Subquery):
                 f.where_cols.add((c.table.lower(), c.name.lower()))
@@ -166,6 +170,45 @@ def _eq_edges(node) -> list[tuple[str, str]]:
         l, r = eq.left, eq.right
         if isinstance(l, exp.Column) and isinstance(r, exp.Column):
             out.append(((l.table or "?").lower(), (r.table or "?").lower()))
+    return out
+
+
+def _eq_pairs(node) -> list[tuple[str, str, str, str]]:
+    out = []
+    for eq in node.find_all(exp.EQ):
+        if eq.find_ancestor(exp.Subquery):
+            continue
+        l, r = eq.left, eq.right
+        if isinstance(l, exp.Column) and isinstance(r, exp.Column) and l.table and r.table:
+            out.append((l.table.lower(), l.name.lower(), r.table.lower(), r.name.lower()))
+    return out
+
+
+def partial_key_joins(f: Features, dataset: Dataset) -> list[dict]:
+    """Joins along a composite foreign key that equate only some of its columns
+    (e.g. Inscription to GroupeCours on sigle alone, when the key is
+    (sigle, no_groupe, code_session)): every row then pairs with several rows."""
+    out = []
+    eqs = set()
+    for a1, c1, a2, c2 in f.eq_pairs:
+        eqs.add((a1, c1, a2, c2))
+        eqs.add((a2, c2, a1, c1))
+    for t in dataset.tables:
+        for fk in t.fks():
+            if len(fk.columns) < 2:
+                continue
+            child, parent = t.name.lower(), fk.references.lower()
+            for ca, ct in f.aliases.items():
+                for pa, pt in f.aliases.items():
+                    if ca == pa or ct != child or pt != parent:
+                        continue
+                    pairs = list(zip([c.lower() for c in fk.columns], [c.lower() for c in fk.ref_columns]))
+                    linked = [c for c, rc in pairs if (ca, c, pa, rc) in eqs]
+                    if 0 < len(linked) < len(pairs):
+                        out.append({"child": t.name, "parent": fk.references,
+                                    "joined_on": ", ".join(linked),
+                                    "key_columns": ", ".join(fk.columns),
+                                    "n_key_columns": len(pairs), "n_joined": len(linked)})
     return out
 
 
@@ -231,6 +274,8 @@ def diagnose(student_sql: str, result: QueryResult, cmp: Comparison | None, refe
 
     if not result.ok:
         code = ERROR_TO_FINDING.get(result.error_category or "")
+        if result.error_code == "ORA-00933" and table_alias_as_violation(student_sql, dialect):
+            code = "table_alias_as"
         if code:
             d.findings.append(_finding(code, "error", {"error_code": result.error_code,
                                                        "error_message": result.error_message},
@@ -255,6 +300,9 @@ def diagnose(student_sql: str, result: QueryResult, cmp: Comparison | None, refe
 
     if s.null_equality:
         add("null_equality")
+    if cmp.n_got_rows > cmp.n_expected_rows:
+        for pk in partial_key_joins(s, dataset)[:1]:
+            d.findings.append(_finding("partial_key_join", "structure", {**facts, **pk}, primary_kc))
     if len(s.aliases) >= 2 and not s.connected and cmp.n_got_rows > cmp.n_expected_rows:
         add("missing_join_condition")
     r_outer = any(j in ("left", "right", "full") for j in r.joins)
@@ -283,10 +331,15 @@ def diagnose(student_sql: str, result: QueryResult, cmp: Comparison | None, refe
     if not d.findings and s.where_literals:
         values = _text_values(dataset)
         for _tbl, col, lit in s.where_literals:
-            vals = values.get(col, set())
-            if lit not in vals and any(lit.lower() == v.lower() for v in vals):
+            vals = {str(v) for v in values.get(col, set())}
+            if not vals or lit in vals:
+                continue
+            if any(lit.lower() == v.lower() for v in vals):
                 add("literal_case")
-                break
+            else:
+                d.findings.append(_finding("literal_not_in_data", "structure",
+                                           {**facts, "literal": lit, "column": col}, primary_kc))
+            break
     if not d.findings:
         if cmp.extra and not cmp.missing:
             add("filter_too_loose", "execution")
@@ -307,12 +360,13 @@ def diagnose(student_sql: str, result: QueryResult, cmp: Comparison | None, refe
 # completion problem blanks THAT clause; blanking another one would show the fix.
 COMPLETION_CLAUSE = {
     "outer_condition_in_where": "join", "needs_outer_join": "join", "missing_join_condition": "join",
+    "partial_key_join": "join", "table_alias_as": "from",
     "ambiguous_column": "select", "count_star_outer": "select", "aggregate_mismatch": "select",
     "wrong_columns": "select", "missing_comma": "select", "unknown_column": "select",
     "missing_having": "having", "group_fn_not_allowed": "having",
     "missing_group_by": "group", "not_group_by": "group", "not_single_group": "group", "wrong_group_by": "group",
     "wrong_order": "order", "missing_distinct": "distinct", "unwanted_distinct": "select",
-    "filter_too_loose": "where", "filter_too_strict": "where", "literal_case": "where",
+    "filter_too_loose": "where", "filter_too_strict": "where", "literal_case": "where", "literal_not_in_data": "where",
     "null_equality": "where", "date_format": "where", "type_mismatch": "where",
     "subquery_multiple_rows": "where", "unknown_table": "from",
 }

@@ -260,7 +260,103 @@ def date_literal_violation(tree: exp.Expression, schema: dict[str, dict[str, str
     return None
 
 
+# ------------------------------------------------------------------ table aliases
+
+_TABLE_CTX = {"FROM", "JOIN"}
+_OTHER_CTX = {"SELECT", "WHERE", "GROUP_BY", "HAVING", "ORDER_BY", "ON", "USING", "UNION", "EXCEPT",
+              "INTERSECT", "FETCH", "OFFSET", "CONNECT_BY", "START_WITH", "WINDOW", "QUALIFY"}
+
+
+def table_alias_as_violation(sql: str, dialect: str = "oracle") -> QueryResult | None:
+    """Oracle accepts `FROM client c` but not `FROM client AS c` (ORA-00933),
+    a habit learners bring from PostgreSQL, MySQL or SQLite material."""
+    try:
+        tokens = sqlglot.tokenize(sql, read=dialect)
+    except Exception:
+        return None
+    ctx = ["other"]                      # one context per parenthesis depth
+    for tok in tokens:
+        name = tok.token_type.name
+        if name == "L_PAREN":
+            ctx.append("other")
+        elif name == "R_PAREN":
+            if len(ctx) > 1:
+                ctx.pop()
+        elif name in _TABLE_CTX:
+            ctx[-1] = "table"
+        elif name in _OTHER_CTX:
+            ctx[-1] = "other"
+        elif name == "ALIAS" and ctx[-1] == "table":
+            r = error("syntax", "ORA-00933: SQL command not properly ended", "ORA-00933")
+            r.notes.append("Oracle n'accepte pas AS devant l'alias d'une table : écris FROM client c, "
+                           "pas FROM client AS c (AS reste permis pour les colonnes).")
+            return r
+    return None
+
+
 # ------------------------------------------------------------------ transforms
+
+_NOT_SCALAR = (exp.In, exp.Exists, exp.Any, exp.All, exp.From, exp.Join, exp.CTE, exp.Lateral, exp.Union,
+               exp.Except, exp.Intersect)
+
+
+def _scalar_subqueries(tree: exp.Expression) -> exp.Expression:
+    """Oracle raises ORA-01427 when a subquery used as a single value returns
+    several rows; SQLite silently takes the first one. Route each scalar subquery's
+    value through ORA_SCALAR(), an aggregate that fails on a second row (the
+    engine turns that failure into ORA-01427)."""
+    for sq in list(tree.find_all(exp.Subquery)):
+        inner = sq.this
+        if isinstance(sq.parent, _NOT_SCALAR) or sq.alias or not isinstance(inner, exp.Select):
+            continue
+        if len(inner.expressions) != 1:
+            continue
+        e = inner.expressions[0]
+        value = e.this if isinstance(e, exp.Alias) else e
+        has_agg = any(_is_agg(n) for n in _scope_nodes(value))
+        if has_agg and not inner.args.get("group"):
+            continue                       # one row by construction
+        if inner.args.get("group") or inner.args.get("limit") or inner.args.get("order") \
+                or inner.args.get("having") or has_agg:
+            continue                       # rare in learner queries; left to the engine
+        arg = exp.Distinct(expressions=[value.copy()]) if inner.args.get("distinct") else value.copy()
+        inner.set("distinct", None)
+        inner.set("expressions", [exp.Anonymous(this="ORA_SCALAR", expressions=[arg])])
+    return tree
+
+
+def _nested_aggregates(tree: exp.Expression) -> exp.Expression:
+    """Oracle evaluates `SELECT AVG(COUNT(x)) FROM t GROUP BY g` as an aggregate
+    over the groups; SQLite rejects nested aggregates. Rewrite each such SELECT
+    as SELECT AVG(n1) FROM (SELECT COUNT(x) AS n1 FROM t GROUP BY g)."""
+    for sel in reversed(list(tree.find_all(exp.Select))):
+        if not sel.args.get("group"):
+            continue
+        def is_nested(a):     # an aggregate inside another aggregate of the same SELECT
+            return isinstance(a.find_ancestor(exp.AggFunc, exp.Select), exp.AggFunc)
+        if not any(is_nested(a) for e in sel.expressions for a in e.find_all(exp.AggFunc)):
+            continue
+        inner = sel.copy()
+        inner_aggs, outer_exprs, n = [], [], 0
+        for e in sel.expressions:
+            e2 = e.copy()
+            for a in list(e2.find_all(exp.AggFunc)):
+                if is_nested(a):
+                    n += 1
+                    inner_aggs.append(exp.alias_(a.copy(), f"ora_n{n}"))
+                    a.replace(exp.column(f"ora_n{n}"))
+            outer_exprs.append(e2)
+        inner.set("expressions", inner_aggs)
+        inner.set("order", None)
+        new = exp.Select(expressions=outer_exprs).from_(exp.Subquery(this=inner, alias=exp.TableAlias(
+            this=exp.to_identifier("ora_g"))))
+        if sel.args.get("order"):
+            new.set("order", sel.args["order"])
+        sel.replace(new)
+        if sel is tree:
+            tree = new
+    return tree
+
 
 def _rownum_to_limit(tree: exp.Expression) -> QueryResult | None:
     """Rewrite the common `WHERE ROWNUM <= n` idiom; refuse other ROWNUM uses."""
@@ -348,6 +444,11 @@ def prepare(sql: str, schema: dict[str, dict[str, str]], dialect: str = "oracle"
                               "La notation (+) d'Oracle n'est pas émulée ici : écrivez LEFT JOIN ... ON ... "
                               "(elle fonctionne sur une vraie connexion Oracle).")
             return p
+    if dialect == "oracle":
+        p.failure = table_alias_as_violation(clean, dialect)
+        if p.failure:
+            p.notes, p.failure.notes = p.failure.notes, []
+            return p
     if strict:
         p.failure = name_violation(tree, schema) or group_violation(tree)
         if not p.failure and dialect == "oracle":
@@ -360,6 +461,8 @@ def prepare(sql: str, schema: dict[str, dict[str, str]], dialect: str = "oracle"
         if p.failure:
             return p
         work = _oracle_functions(work)
+        work = _nested_aggregates(work)
+        work = _scalar_subqueries(work)
         p.headers = oracle_headers(tree)
     try:
         p.target_sql = work.sql(dialect="sqlite", unsupported_level=ErrorLevel.RAISE)

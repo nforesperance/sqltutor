@@ -3,6 +3,8 @@ name:
   fr: Apprentissage cognitif
   en: Cognitive apprenticeship
 pedagraph_graph: cognitive_apprenticeship
+exclude_principles:
+- principle_27
 sources:
 - Collins, A., Brown, J. S., & Newman, S. E. (1989). Cognitive apprenticeship. In L. B. Resnick (Ed.), Knowing,
   learning, and instruction (pp. 453-494). Erlbaum.
@@ -22,11 +24,6 @@ principles:
   source: eric_ca_philosophy.pdf
   quote: In cognitive apprenticeship, one needs to deliberately bring the thinking to the surface, to make it visible,
     whether it’s in reading, writing and/or problem solving.
-- id: principle_27
-  text: Teach students that doing mathematics involves reasoning about and managing problems using heuristics, control
-    strategies, and beliefs, not just applying procedures.
-  source: eric_ed284181_cognitive_apprenticeship.pdf
-  quote: Schoenfeld found that it was critical to teach control strategies and productive beliefs, as well as heuristics.
 - id: principle_08
   text: Situated learning involves engaging students in tasks and problem-solving activities within environments
     that reflect diverse real-world uses of their knowledge, promoting deeper understanding, active use, transfer,
@@ -49,6 +46,13 @@ principles:
   quote: their methods help students build a new conception of what the writing process is... by explicitly modelling
     and scaffolding expert processes... Most children found the view of writing implicit in this analysis to be
     an entirely new view of the writing process...
+- id: principle_39
+  text: Engagement in real-world tasks within a community of practice supports motivation, confidence, and orientation
+    toward problem-solving.
+  source: metu_collins_chapter.pdf
+  quote: Apprentices learn skills in the context of their application to real-world problems, within a culture focused
+    on and defined by expert practice ... These considerations suggest several characteristics affecting the sociology
+    of learning.
 style:
   en: Make the expert's reasoning visible, then hand the work back to the student and ask them to articulate their
     own reasoning.

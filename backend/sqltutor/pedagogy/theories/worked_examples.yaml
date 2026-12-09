@@ -1,0 +1,81 @@
+id: worked_examples
+name:
+  fr: Exemples résolus (étayage décroissant)
+  en: Worked-example instruction
+pedagraph_graph: worked_examples
+exclude_principles:
+- principle_12
+- principle_28
+sources:
+- Renkl, A. (2014). Toward an instructionally oriented theory of example-based learning. Cognitive Science, 38(1),
+  1-37.
+- 'Sweller, J., van Merriënboer, J. J. G., & Paas, F. (2019). Cognitive architecture and instructional design: 20
+  years later. Educational Psychology Review, 31, 261-292.'
+summary:
+  en: Presents explicit worked examples on analogous problems paired with self-explanation prompts, then fades support
+    into completion problems and independent solving as mastery grows.
+principles:
+- id: principle_08
+  text: Promote the view that errors are an integral and useful part of the learning process.
+  source: eric_ED566953.pdf
+  quote: Finally, a growing body of literature maintains that students can learn a lot from studying errors (e.g.,
+    Booth et al., 2013). This notion is, unfortunately, counterintuitive. ... errors are frequently discussed in
+    Japanese classrooms, where they are thought to be an integral part of learning (Stigl
+- id: principle_32
+  text: Engage students in activities that directly support schema construction and automation, such as self-explanations,
+    while minimizing extraneous cognitive load.
+  source: eric_EJ885902.pdf
+  quote: Germane Loads refers to activities that involve cognitive load and effort that directly relate and contribute
+    to schema development and automation.
+- id: principle_01
+  text: Providing a combination of correct and incorrect worked examples improves learning by helping learners recognize
+    errors and attend to critical features that differentiate appropriate from inappropriate procedures.
+  source: eric_ED563053.pdf
+  quote: asking children to explain a combination of correct and incorrect examples can be even more effective ...
+    The benefit of explaining errors is twofold. First, it helps students recognize incorrect procedures ... Second,
+    it draws attention to particular features in a problem that make the procedure in
+- id: principle_03
+  text: Provide opportunities for students to analyze, critique, and explain example solutions rather than only
+    receiving final answers.
+  source: eric_ED564068.pdf
+  quote: Responding gives students practice analyzing, critiquing, and articulating mathematical arguments.
+- id: principle_21
+  text: Teaching is more effective when using worked examples, especially when intrinsic cognitive load is high
+    due to complex learning tasks.
+  source: eric_EJ1107878.pdf
+  quote: If intrinsic cognitive load is high, the worked example effect – and other cognitive load effects – can
+    be obtained; cognitive load theory provides an explanation for the effectivity of example-problem sequences
+    in the present study.
+- id: principle_24
+  text: Instructional approaches should foster confidence and self-efficacy by managing task difficulty, for instance
+    through fading steps.
+  source: eric_EJ1107878.pdf
+  quote: As this fosters confidence and self‐efficacy of the learners, this aspect should be focused in mathematics
+    education.
+style:
+  en: Use concise, clearly labeled worked examples on other tables and pair them with a focused self-explanation
+    or transposition question. Fade support as mastery increases.
+moves:
+  0: plan_monitor
+  1: prompt_compare
+  2: point_to_clause
+  3: worked_example
+  4: completion_problem
+on_success: self_explain
+defaults:
+  initiative: reactive
+  proactive_after_failures: 0
+  help_gate_attempts: 0
+  start_level: 3
+  max_level: 4
+  level_rule: mastery
+  mastery_cuts:
+  - 0.35
+  - 0.65
+  - 0.85
+  feedback_detail: symptom
+avoid:
+- Leaving novices in long unguided trial-and-error without an analogous worked example.
+- Accepting passive reading of an example without prompting transposition or self-explanation.
+- Overloading a single turn with multiple concepts.
+pedagraph_built_at: '2026-12-02T10:29:50.593924+00:00'

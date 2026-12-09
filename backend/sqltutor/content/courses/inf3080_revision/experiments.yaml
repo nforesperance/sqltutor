@@ -1,0 +1,37 @@
+# Experiments for the revision study. The policy experiments are inactive: a first session with real
+# students should describe how they use the tutor under one well-specified policy
+# before contrasting policies (see docs/revision-study.md, "Study design").
+# `forms` is active: the pre-test follows the profile questionnaire, the post-test
+# opens from "Terminer la séance" and is followed by the final questionnaire.
+
+- id: S1-switch
+  kind: micro_randomized
+  active: false
+  description: "At the 2nd consecutive failure: keep the current policy or switch to guidance."
+  trigger: {fact: consecutive_failures, op: "=", value: 2}
+  arms:
+    - {id: stay, policy: null}
+    - {id: switch, policy: guided}
+  window_submissions: 2
+  limits: {per_learner: 4, per_kc: 2, per_exercise: 1}
+  strata: [kc, policy]
+  block_size: 4
+
+- id: C1-info-vs-policy
+  kind: between_subjects
+  active: false
+  description: "Learner state given to the LLM as information vs. a policy over the tracer decides the help level."
+  scope: {units: [S2, SQ]}
+  arms:
+    - {id: information, policy: state_as_information}
+    - {id: policy, policy: adaptive_policy}
+  block_size: 4
+
+- id: forms
+  kind: form_order
+  active: true
+  description: "Counterbalance the pre/post test forms (assessments.yaml, dataset centre_sportif)."
+  arms:
+    - {id: AB, pre: A, post: B}
+    - {id: BA, pre: B, post: A}
+  block_size: 4

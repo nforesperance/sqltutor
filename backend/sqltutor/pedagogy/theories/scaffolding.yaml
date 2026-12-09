@@ -3,6 +3,8 @@ name:
   fr: Étayage
   en: Scaffolding
 pedagraph_graph: scaffolding_clean
+exclude_principles:
+- principle_13
 sources:
 - Wood, D., Bruner, J. S., & Ross, G. (1976). The role of tutoring in problem solving. Journal of Child Psychology
   and Psychiatry, 17(2), 89-100.
@@ -17,13 +19,6 @@ principles:
   source: eric_scaffolding_visible.pdf
   quote: facilitating successive approximations to the target skill is ... the contingency at the heart of scaffolding.
     Successive approximations must imply a reduction in tutor support.
-- id: principle_13
-  text: Scaffolding begins by luring the child into recognizable solutions, then tutor interprets discrepancies,
-    and finally confirms until learner operates independently.
-  source: eric_scaffolding_visible.pdf
-  quote: '"Well executed scaffolding begins by luring the child into actions that produce recognizable-for-him solutions.
-    Once that is achieved, the tutor can interpret discrepancies to the child. Finally, the tutor stands in a confirmatory
-    role until the tutee is checked out to fly on his own."'
 - id: principle_06
   text: Scaffolding is expert support that enables learners to accomplish tasks or achieve goals beyond their current
     unaided abilities, serving as an effective instructional strategy.
@@ -50,6 +45,13 @@ principles:
   source: nysed_zpd_scaffolding.pdf
   quote: Scaffolding structures must maintain a careful balance of providing support to the learner without being
     so rigid or limited as to stifle the learner. They are simultaneously constant and flexible.
+- id: principle_07
+  text: Scaffolding is more effective for learners who have sufficient prior knowledge, self-regulation skills,
+    and motivation.
+  source: eric_scaffolding_meta.pdf
+  quote: '"ITS may function better for more mature students who have sufficient prior knowledge, self-regulation
+    skills, learning motivation, and experiences with computers than for younger students who may still need to
+    develop the above characteristics and need more human inputs to learn." (Steenbergen-Hu &'
 style:
   en: Support just enough for the student's current level, and fade support as their mastery grows.
 moves:
@@ -68,8 +70,8 @@ defaults:
   level_rule: mastery
   mastery_cuts:
   - 0.35
-  - 0.55
-  - 0.75
+  - 0.65
+  - 0.85
   feedback_detail: symptom
 avoid:
 - The same fixed level of support for every learner.

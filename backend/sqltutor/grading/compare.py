@@ -5,7 +5,10 @@ Rules (each is a decision a teacher would make, and each is tested):
   * values are compared after engine-neutral normalization (33 == 33.0);
   * column names never matter; column *order* does not matter either
     (the learner gets a note), because the prompt describes content, not layout;
-  * column count must match.
+  * column count must match;
+  * when order matters, only the sort keys of the reference's ORDER BY are
+    checked: rows that tie on those keys may come in any order (a correct
+    query may break ties differently from the reference).
 """
 from __future__ import annotations
 
@@ -13,7 +16,47 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from itertools import permutations
 
+import sqlglot
+import sqlglot.expressions as exp
+
 from ..sandbox.base import QueryResult
+
+
+def order_key_columns(sql: str, dialect: str = "oracle") -> list[int] | None:
+    """Output-column indexes of the ORDER BY keys of a query, or None when a key
+    is not a displayed column (then the full row order is compared)."""
+    try:
+        tree = sqlglot.parse_one(sql, read=dialect)
+    except Exception:
+        return None
+    order = tree.args.get("order")
+    sel = tree if isinstance(tree, exp.Select) else tree.find(exp.Select)
+    if order is None or sel is None:
+        return None
+    outputs = []
+    for e in sel.expressions:
+        if isinstance(e, exp.Star) or (isinstance(e, exp.Column) and isinstance(e.this, exp.Star)):
+            return None
+        inner = e.this if isinstance(e, exp.Alias) else e
+        outputs.append((e.alias_or_name.lower(), inner.sql(dialect=dialect).lower(),
+                        inner.name.lower() if isinstance(inner, exp.Column) else None))
+    keys = []
+    for o in order.expressions:
+        k = o.this
+        idx = None
+        if isinstance(k, exp.Literal) and k.is_int:
+            idx = int(k.this) - 1
+        else:
+            text = k.sql(dialect=dialect).lower()
+            for i, (alias, expr_sql, colname) in enumerate(outputs):
+                if text in (alias, expr_sql) or (isinstance(k, exp.Column) and colname == k.name.lower()
+                                                 and (not k.table or expr_sql == text)):
+                    idx = i
+                    break
+        if idx is None or not 0 <= idx < len(outputs):
+            return None
+        keys.append(idx)
+    return keys
 
 
 def _t(row):
@@ -46,7 +89,8 @@ def _multiset_diff(got, exp_rows):
     return [list(r) for r in missing], [list(r) for r in extra]
 
 
-def compare(got: QueryResult, expected: QueryResult, ordered: bool, max_examples: int = 5) -> Comparison:
+def compare(got: QueryResult, expected: QueryResult, ordered: bool, max_examples: int = 5,
+            order_key: list[int] | None = None) -> Comparison:
     if not expected.ok:
         raise RuntimeError(f"reference solution failed: {expected.error_message}")
     c = Comparison(correct=False, reason="error", n_expected_rows=len(expected.rows),
@@ -78,7 +122,11 @@ def compare(got: QueryResult, expected: QueryResult, ordered: bool, max_examples
     missing, extra = _multiset_diff(rows, expected.rows)
     c.missing, c.extra = missing[:max_examples], extra[:max_examples]
 
-    if c.same_multiset and (not ordered or [list(r) for r in rows] == [list(r) for r in expected.rows]):
+    if order_key:
+        in_order = [[r[i] for i in order_key] for r in rows] == [[r[i] for i in order_key] for r in expected.rows]
+    else:
+        in_order = [list(r) for r in rows] == [list(r) for r in expected.rows]
+    if c.same_multiset and (not ordered or in_order):
         c.correct, c.reason = True, "match"
     elif c.same_multiset:
         c.reason = "order"

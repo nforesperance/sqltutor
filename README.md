@@ -125,7 +125,14 @@ gets through (e.g. an English-language-learner principle under Socratic).
 
 Learners are identified by pseudonym or participant code (`/teacher` → Codes; only hashes are stored). Teacher →
 "Exporter les données" (or `python -m sqltutor.cli export out.zip`) gives `events.jsonl` and CSV tables rebuilt
-from the log alone, with a manifest.
+from the log alone, with a manifest. Only learners who consented are exported unless `--all` is given.
+
+## Study with real students
+
+`backend/sqltutor/content/courses/inf3080_revision` turns the INF3080 revision material (`revision/`) into a course
+with a consent page, questionnaires, tutor-message ratings and interaction telemetry. Run it with
+`SQLTUTOR_COURSE_DIR=sqltutor/content/courses/inf3080_revision` and its own database; the protocol, the data plan
+and what is not yet supported are in [docs/revision-study.md](docs/revision-study.md).
 
 ## Known limits (v0.1)
 

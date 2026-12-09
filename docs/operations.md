@@ -14,10 +14,11 @@ configuration at all.
 | `QUERY_TIMEOUT_MS`, `MAX_ROWS` | 3000, 200 | per-query limits on both engines |
 | `LLM_PROVIDER` | `none` | `none` (templates) or `openai` (any OpenAI-compatible endpoint) |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | empty, empty, `gpt-4.1-mini` | LLM endpoint |
-| `LLM_MAX_TOKENS`, `LLM_TIMEOUT_S`, `LLM_MAX_REGENERATIONS` | 400, 20, 1 | LLM limits |
+| `LLM_MAX_TOKENS`, `LLM_TIMEOUT_S`, `LLM_MAX_REGENERATIONS` | 400, 20, 2 | LLM limits |
 | `TEACHER_PASSWORD` | `change-me` | teacher console password |
 | `OPEN_ENROLLMENT` | `true` | `false`: participant codes required (study mode) |
-| `COURSE_DIR` | bundled `intro_sql` | course content directory |
+| `COURSE_DIR` | bundled `intro_sql` | course content directory (e.g. `sqltutor/content/courses/inf3080_revision`) |
+| `BUILD` | git commit | build id recorded in the log when git is not available (e.g. in a container) |
 
 ## Running
 
@@ -30,6 +31,23 @@ docker compose exec app python -m sqltutor.cli export /data/export.zip
 ```
 
 Put a TLS reverse proxy in front for a class. Back up the Postgres volume; the event log is what matters.
+
+## Running a study course
+
+Use one database per course and per study, so logs never mix:
+
+```bash
+cd backend
+SQLTUTOR_COURSE_DIR=sqltutor/content/courses/inf3080_revision \
+SQLTUTOR_DATABASE_URL=sqlite:///./revision.db \
+SQLTUTOR_OPEN_ENROLLMENT=false SQLTUTOR_TEACHER_PASSWORD=… \
+../.venv/bin/uvicorn sqltutor.api.main:app --host 0.0.0.0 --port 8000
+python -m sqltutor.cli check                         # same variables: validates content and figure files
+python -m sqltutor.cli export revision.zip           # consenting learners only; --all for everyone
+```
+
+Images referenced by exercises and datasets live in the course's `assets/` folder or in `content/datasets/assets/`
+and are served at `/media/…`; `check` fails if one is missing. See `docs/revision-study.md` for the protocol.
 
 ## Oracle
 
