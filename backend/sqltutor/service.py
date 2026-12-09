@@ -73,6 +73,7 @@ TELEMETRY_TYPES = {
     "UI_FOCUS": "page hidden or shown, window blurred or focused: state, away_ms",
     "UI_VIEW": "a panel shown: panel (expected, result, schema, diagram, figure, tutor, tutor_from_feedback), src",
     "UI_SUGGESTION": "an example question put in the empty chat's box (the learner may edit it before sending): text",
+    "UI_NAV": "moving between test questions (the answer on screen is saved first): how (number, prev, next, save_next), from, to",
 }
 RATING_REASONS = {"clear", "unclear", "too_revealing", "too_vague", "wrong", "off_topic"}
 _MAX_TELEMETRY_BATCH = 100
@@ -416,6 +417,7 @@ class Runtime:
         return b
 
     def facts(self, db, learner_id: str, ex, st: ExerciseState, pol) -> dict:
+        db.flush()
         kc = self.focus_kc(ex, st)
         f = st.last_finding or {}
         learner = db.get(Learner, learner_id)
@@ -424,6 +426,52 @@ class Runtime:
         tried = db.scalar(select(func.count()).select_from(ExerciseState).where(
             ExerciseState.learner_id == learner_id, ExerciseState.submissions > 0)) or 0
         started = st.started_at if st.started_at.tzinfo else st.started_at.replace(tzinfo=dt.timezone.utc)
+        # Compute in-policy effectiveness signals from this exercise's event log:
+        # whether help from the current theory actually led to progress, whether the same
+        # SQL finding persists, and whether the learner rated turns under this policy down.
+        ev_rows = db.scalars(select(Event).where(
+            Event.course_id == self.course.id, Event.learner_id == learner_id,
+            Event.exercise_id == ex.id, Event.type.in_(("SUBMIT", "TUTOR_TURN", "POLICY_SWITCH"))
+        ).order_by(Event.id)).all()
+        help_turns_in_policy = 0
+        failures_in_policy = 0
+        failures_after_help = 0
+        same_finding_streak = 0
+        prev_finding = None
+        policy_turn_ids: set[str] = set()
+        for ev in ev_rows:
+            d = ev.data or {}
+            if ev.type == "POLICY_SWITCH":
+                help_turns_in_policy = 0
+                failures_in_policy = 0
+                failures_after_help = 0
+                policy_turn_ids.clear()
+            elif ev.type == "TUTOR_TURN" and d.get("trigger") != "submit_success":
+                help_turns_in_policy += 1
+                if d.get("turn_id"):
+                    policy_turn_ids.add(d["turn_id"])
+            elif ev.type == "SUBMIT":
+                if d.get("correct"):
+                    same_finding_streak = 0
+                    prev_finding = None
+                else:
+                    failures_in_policy += 1
+                    if help_turns_in_policy > 0:
+                        failures_after_help += 1
+                    code = ((d.get("diagnosis") or {}).get("primary") or {}).get("code")
+                    if code and code == prev_finding:
+                        same_finding_streak += 1
+                    elif code:
+                        same_finding_streak = 1
+                        prev_finding = code
+                    else:
+                        same_finding_streak = 0
+                        prev_finding = None
+        negative_ratings_in_policy = 0
+        if policy_turn_ids:
+            negative_ratings_in_policy = db.scalar(select(func.count()).select_from(TurnRating).where(
+                TurnRating.learner_id == learner_id, TurnRating.exercise_id == ex.id,
+                TurnRating.turn_id.in_(policy_turn_ids), TurnRating.value < 0)) or 0
         return {"consecutive_failures": st.consecutive_failures, "failures": st.failures,
                 "submissions": st.submissions, "help_count": st.help_count,
                 "last_help_level": st.last_help_level, "last_finding": f.get("code"),
@@ -432,7 +480,12 @@ class Runtime:
                 "time_on_task_s": int((now() - started).total_seconds()),
                 "subgroup": learner.subgroup, "exercise": ex.id, "unit": ex.unit, "kc": kc,
                 "difficulty": ex.difficulty, "policy": pol.id, "theory": pol.theory,
-                "success_rate": round(solved / tried, 3) if tried else 0.0}
+                "success_rate": round(solved / tried, 3) if tried else 0.0,
+                "help_turns_in_policy": help_turns_in_policy,
+                "failures_in_policy": failures_in_policy,
+                "failures_after_help": failures_after_help,
+                "same_finding_streak": same_finding_streak,
+                "negative_ratings_in_policy": negative_ratings_in_policy}
 
     def turn_context(self, db, learner_id, ex, st, trigger) -> TurnContext:
         kc = self.focus_kc(ex, st)
@@ -644,6 +697,7 @@ class Runtime:
 
         # 5. theory switching (not while an experiment window is open)
         pol, src = self.policy(db, learner.id, ex, st)
+        switch_speak = False
         if not correct and not st.window and not dp_turn_trigger:
             facts = self.facts(db, learner.id, ex, st, pol)
             since = None if st.last_switch_submission is None else st.submissions - st.last_switch_submission
@@ -659,10 +713,12 @@ class Runtime:
                 st.switches += 1
                 st.last_switch_submission = st.submissions
                 pol, src = self.book.effective(out.to), st.policy_source
+                switch_speak = bool(out.rule.speak)
 
         # 6. tutor turn
         db.flush()
-        trigger = "submit_success" if correct else (dp_turn_trigger or "submit_failed")
+        trigger = ("submit_success" if correct else
+                   dp_turn_trigger or ("policy_switch" if switch_speak else "submit_failed"))
         decision = decide(self.book, pol, self.turn_context(db, learner.id, ex, st, trigger))
         turn = None
         if decision.speak:

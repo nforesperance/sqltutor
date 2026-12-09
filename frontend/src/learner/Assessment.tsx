@@ -17,6 +17,8 @@ export default function Assessment({ phase, lang, dialect, onDone }: {
   const [sql, setSql] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [result, setResult] = useState<QueryResult | null>(null);
+  const [flash, setFlash] = useState("");
+  const [error, setError] = useState("");
 
   useEffect(() => {
     api.assessment(phase).then((v) => {
@@ -61,16 +63,46 @@ export default function Assessment({ phase, lang, dialect, onDone }: {
 
   if (!items.length) return <div className="center-page muted">…</div>;
   const it = items[i];
+  const last = i === items.length - 1;
+  const nSaved = items.filter((x) => saved[x.id]).length;
   const before = async () => { flushEdit(); await flush(); };
-  const run = async () => { await before(); setResult(await api.assessmentRun(phase, sql[it.id])); };
+  const run = async () => {
+    await before();
+    try { setResult(await api.assessmentRun(phase, sql[it.id])); setError(""); }
+    catch (e) { setError(String((e as Error).message || e)); }
+  };
+  // An answer counts as written once it differs from the placeholder; an untouched item is not saved.
+  const written = (id: string) => !!sql[id]?.trim() && sql[id].trim() !== "SELECT ...";
+  async function store(id: string): Promise<boolean> {
+    if (saved[id] || !written(id)) return true;
+    try {
+      await api.assessmentAnswer(phase, id, sql[id]);
+      setSaved((s) => ({ ...s, [id]: true }));
+      setError("");
+      return true;
+    } catch (e) { setError(String((e as Error).message || e)); return false; }
+  }
+  // Moving to another question saves the current answer first, so nothing typed is lost.
+  async function go(k: number, how: string) {
+    if (k === i || k < 0 || k >= items.length) return;
+    await before();
+    if (!(await store(it.id))) return;
+    track("UI_NAV", { how, from: it.id, to: items[k].id });
+    setI(k); setResult(null); setFlash("");
+  }
   const save = async () => {
     await before();
-    await api.assessmentAnswer(phase, it.id, sql[it.id]);
-    setSaved((s) => ({ ...s, [it.id]: true }));
+    if (!written(it.id)) { setError(t(lang, "assessEmpty")); return; }
+    if (!(await store(it.id))) return;
+    if (!last) { await go(i + 1, "save_next"); setFlash(t(lang, "assessSavedNext")); }
+    else setFlash(t(lang, "assessSavedLast"));
   };
   const finish = async () => {
-    if (!window.confirm(t(lang, "finishConfirm"))) return;
     await before();
+    for (const x of items) if (!(await store(x.id))) return;
+    const missing = items.filter((x) => !written(x.id)).length;
+    const msg = missing ? t(lang, "finishConfirmMissing").replace("{n}", String(missing)) : t(lang, "finishConfirm");
+    if (!window.confirm(msg)) return;
     await api.assessmentFinish(phase);
     onDone();
   };
@@ -83,9 +115,10 @@ export default function Assessment({ phase, lang, dialect, onDone }: {
         <div className="exlist">
           {items.map((x, k) => (
             <button key={x.id} className={`exbtn ${saved[x.id] ? "solved" : ""} ${k === i ? "current" : ""}`}
-              onClick={() => { flushEdit(); setI(k); setResult(null); }}>{k + 1}</button>
+              onClick={() => go(k, "number")}>{k + 1}</button>
           ))}
         </div>
+        <p className="muted small">{t(lang, "assessProgress").replace("{n}", String(nSaved)).replace("{total}", String(items.length))}</p>
         <button className="primary" style={{ marginTop: 16, width: "100%" }} onClick={finish}>{t(lang, "finish")}</button>
       </aside>
       <main className="center">
@@ -96,19 +129,29 @@ export default function Assessment({ phase, lang, dialect, onDone }: {
             <div className="muted small">{t(lang, "testDatabaseNote")}</div>
           </div>
         )}
+        <div className="assess-head">
+          <button onClick={() => go(i - 1, "prev")} disabled={i === 0}>← {t(lang, "prevQuestion")}</button>
+          <b>{t(lang, "questionOf").replace("{n}", String(i + 1)).replace("{total}", String(items.length))}</b>
+          <button onClick={() => go(i + 1, "next")} disabled={last}>{t(lang, "nextQuestion")} →</button>
+        </div>
         <div className="card prompt"><span className="id">{i + 1}.</span>{it.prompt}</div>
         <div onPaste={(e) => {
           const text = e.clipboardData.getData("text");
           track("UI_PASTE", { target: "assessment", length: text.length, text: text.slice(0, 2000) });
         }}>
-          <SqlEditor value={sql[it.id]} dialect={dialect} schema={schema}
-            onChange={(v) => { onEdit(it.id, v); setSql((s) => ({ ...s, [it.id]: v })); setSaved((s) => ({ ...s, [it.id]: false })); }}
+          <SqlEditor key={it.id} value={sql[it.id]} dialect={dialect} schema={schema}
+            onChange={(v) => { onEdit(it.id, v); setSql((s) => ({ ...s, [it.id]: v })); setSaved((s) => ({ ...s, [it.id]: false })); setFlash(""); }}
             onRun={run} onSubmit={save} />
         </div>
         <div className="actions">
           <button onClick={run}>{t(lang, "run")}</button>
-          <button className="primary" onClick={save}>{saved[it.id] ? t(lang, "saved") : t(lang, "save")}</button>
+          <button className="primary" onClick={save}>{t(lang, last ? "save" : "saveNext")}</button>
+          {saved[it.id] && <span className="muted small">✓ {t(lang, "saved")}</span>}
+          {last && nSaved === items.length &&
+            <button className="primary" style={{ marginLeft: "auto" }} onClick={finish}>{t(lang, "finish")}</button>}
         </div>
+        {flash && <div className="feedback ok small">{flash}</div>}
+        {error && <div className="feedback bad small">{error}</div>}
         <div className="card"><ResultView r={result} lang={lang} /></div>
       </main>
       <aside className="right">

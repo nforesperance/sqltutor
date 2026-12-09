@@ -394,3 +394,52 @@ def test_pre_post_tests_flow_and_export(rc):
     assert p["pre_pastes"] == "1" and p["post_pastes"] == "0"
     assert float(p["pre_s_away"]) == 5.0                                        # once, not twice
     assert p["pre_s"] != ""
+
+
+def test_pedagraph_only_policies_and_auto_switching(rc):
+    """inf3080_revision exposes only the 7 compiled pedagraph theories and automatically
+    detects when a theory is not producing results, switching scaffolding -> worked_examples -> direct."""
+    import csv
+    T = teacher(rc)
+    pols = rc.get("/api/teacher/policies", headers=T).json()["policies"]
+    pub_ids = {p["id"] for p in pols if p["published"]}
+    assert pub_ids == {"scaffolding", "worked_examples", "direct", "socratic", "apprenticeship", "srl", "constructivist"}
+    assert "guided" not in {p["id"] for p in pols}
+
+    # Case 1: same SQL finding persists after help -> auto-switches scaffolding -> worked_examples and speaks immediately,
+    # then after cooldown if worked_examples still fails -> auto-switches worked_examples -> direct.
+    H = join(rc, "switch_persist", consent=True)
+    bad_r5 = ("SELECT E.code_permanent, E.nom, E.prenom, I.no_groupe, I.code_session, G.code_professeur "
+              "FROM Inscription I JOIN GroupeCours G ON G.sigle = I.sigle "
+              "JOIN Etudiant E ON E.code_permanent = I.code_permanent WHERE I.sigle = 'INF1110'")
+    r1 = submit(rc, H, "R5", bad_r5)
+    assert not r1["correct"] and r1["tutor"] is None                            # reactive scaffolding: no switch yet
+    h1 = rc.post("/api/exercises/R5/help", headers=H).json()
+    assert h1["tutor"] is not None                                              # scaffolding helps
+    r2 = submit(rc, H, "R5", bad_r5)                                            # same finding persists after help!
+    assert r2["tutor"] is not None and r2["tutor"]["trigger"] == "policy_switch"
+    assert r2["tutor"]["level"] == 3                                            # worked_examples intervenes at L3
+    # Next submit is inside cooldown (since=1 < 2) -> blocked, stays worked_examples
+    r3 = submit(rc, H, "R5", bad_r5)
+    assert r3["tutor"] is None
+    # Submit after cooldown (since=2 >= 2, failures_after_help=2 under worked_examples) -> switches to direct!
+    r4 = submit(rc, H, "R5", bad_r5)
+    assert r4["tutor"] is not None and r4["tutor"]["trigger"] == "policy_switch"
+
+    # Case 2: negative rating on socratic turn + failed submit -> immediate switch to worked_examples
+    H2 = join(rc, "switch_rated", consent=True)
+    submit(rc, H2, "R4", "SELECT E.nom FROM Etudiant E JOIN Inscription I ON I.code_permanent = E.code_permanent")
+    h = rc.post("/api/exercises/R4/help", headers=H2).json()
+    assert rc.post("/api/ratings", headers=H2,
+                   json={"turn_id": h["tutor"]["id"], "value": -1, "reasons": ["too_vague"]}).status_code == 200
+    # Different finding still triggers because of negative rating + failure after help
+    r_after = submit(rc, H2, "R4", "SELECT * FROM Etudiant")
+    assert r_after["tutor"] is not None and r_after["tutor"]["trigger"] == "policy_switch"
+
+    z = zipfile.ZipFile(io.BytesIO(rc.get("/api/teacher/export", headers=T).content))
+    sw = list(csv.DictReader(io.StringIO(z.read("switches.csv").decode())))
+    switched_rules = [(row["pseudonym"], row["type"], row["rule"], row["from_policy"], row["to_policy"]) for row in sw]
+    assert ("switch_persist", "POLICY_SWITCH", "SW1_to_worked_examples", "socratic", "worked_examples") in switched_rules
+    assert ("switch_persist", "SWITCH_BLOCKED", "SW2_to_direct", "worked_examples", "") in switched_rules
+    assert ("switch_persist", "POLICY_SWITCH", "SW2_to_direct", "worked_examples", "direct") in switched_rules
+    assert ("switch_rated", "POLICY_SWITCH", "SW1_to_worked_examples", "socratic", "worked_examples") in switched_rules

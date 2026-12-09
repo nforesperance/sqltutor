@@ -55,6 +55,7 @@ Every event carries `ts` (UTC), `course_id`, `learner_id` (if any), `exercise_id
 | `UI_FOCUS` | client: page hidden or shown, window blurred or focused | client_ts, state, away_ms |
 | `UI_VIEW` | client: a panel or figure is shown | client_ts, panel (expected, result, schema, diagram, diagram_zoom, figure, tutor, tutor_from_feedback), src |
 | `UI_SUGGESTION` | client: an example question is put in the empty chat's box | client_ts, text (the message actually sent is the next `CHAT_MESSAGE`) |
+| `UI_NAV` | client: the learner moves to another test question (the answer on screen is saved first, as an `ASSESSMENT_ANSWER`) | client_ts, how (number, prev, next, save_next), from, to, assessment, item |
 
 On the test screens every `UI_*` event also carries `assessment` (`pre` or `post`) and `item`.
 Time away is counted once per absence: leaving fires both `hidden` and `blur`, coming back both `visible` and

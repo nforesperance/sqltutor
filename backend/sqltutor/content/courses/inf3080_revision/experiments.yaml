@@ -7,11 +7,11 @@
 - id: S1-switch
   kind: micro_randomized
   active: false
-  description: "At the 2nd consecutive failure: keep the current policy or switch to guidance."
+  description: "At the 2nd consecutive failure: keep the current theory or switch to worked examples."
   trigger: {fact: consecutive_failures, op: "=", value: 2}
   arms:
     - {id: stay, policy: null}
-    - {id: switch, policy: guided}
+    - {id: switch, policy: worked_examples}
   window_submissions: 2
   limits: {per_learner: 4, per_kc: 2, per_exercise: 1}
   strata: [kc, policy]

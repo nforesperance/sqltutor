@@ -237,6 +237,8 @@ def _help_level(pol: EffectivePolicy, ctx: TurnContext, escalate: bool, reasons:
         reasons.append(f"level_rule=escalate: start {p['start_level']}, last {last} -> {lvl}")
     elif rule == "mastery":
         base = level_from_mastery(ctx.mastery, p["mastery_cuts"], ctx.difficulty)
+        if ctx.trigger == "policy_switch":
+            base = max(base, p["start_level"])
         lvl = step(base)
         reasons.append(f"level_rule=mastery: mastery {ctx.mastery:.2f} (diff {ctx.difficulty}) -> base {base}, last {last} -> {lvl}")
     else:  # contingent
@@ -294,6 +296,13 @@ def decide(book: PolicyBook, pol: EffectivePolicy, ctx: TurnContext) -> Decision
     elif ctx.trigger == "decision_point":
         escalate = True
         reasons.append("experiment decision point")
+    elif ctx.trigger == "policy_switch":
+        if b.get("help_suspended"):
+            return Decision(speak=False, reasons=["teacher: help suspended"])
+        # Keep the new theory at its own entry level (e.g. L3 worked_example / explain_directly)
+        # rather than jumping straight to bottom-out L4 completion on the switch turn itself.
+        escalate = False
+        reasons.append("policy switch -> new theory intervenes")
     else:
         raise ValueError(ctx.trigger)
 

@@ -176,3 +176,5 @@ table.cohort td.left, table.cohort th.left { text-align: left; }
 button.link { border: none; background: none; color: var(--accent); padding: 0; text-decoration: underline; }
 .prompt .figure { margin-top: 10px; }
 .prompt .figure img { max-height: 420px; }
+.assess-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.assess-head button:disabled { visibility: hidden; }

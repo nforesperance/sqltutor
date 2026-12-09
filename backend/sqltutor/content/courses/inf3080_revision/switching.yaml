@@ -1,37 +1,61 @@
-# Theory switching: activation rules evaluated after every graded submission.
-# A rule that fires switches the learner's policy for the rest of the exercise.
+# Automatic theory switching across the compiled pedagraph theories:
+# detects when the current theory is not producing results on this exercise
+# (same SQL error persisting after help, repeated failures after help, negative
+# rating followed by failure, or 3 consecutive failures) and escalates along
+# the compiled-theory support ladder:
 #
-# Safety envelope (enforced in code, cannot be turned off per rule):
-#   - no switch to a policy with less support while the learner is failing
-#     (>= 2 consecutive failures);
+#   scaffolding / socratic / srl / constructivist / apprenticeship
+#     --> worked_examples (analogous worked example + transposition)
+#     --> direct (explicit step-by-step rule / completion problem)
+#
+# Safety envelope (enforced in code, cannot be disabled per rule):
+#   - no switch to a policy with less support while the learner is failing (>= 2 failures);
 #   - at most `max_switches_per_exercise` switches per exercise;
 #   - at least `cooldown_submissions` submissions between two switches.
-# A refused switch is logged (SWITCH_BLOCKED) with its reason.
+# Every switch (`POLICY_SWITCH`) and refusal (`SWITCH_BLOCKED`) is logged with its facts.
 envelope:
   max_switches_per_exercise: 2
   cooldown_submissions: 2
 rules:
-  - id: R1
-    active: false
+  - id: SW1_to_worked_examples
+    active: true
+    speak: true
     priority: 30
-    note: "Deux échecs consécutifs : passer au guidage proactif."
-    when: {fact: consecutive_failures, op: ">=", value: 2}
-    to: guided
-  - id: R2
-    active: false
+    note: "La théorie actuelle ne débloque pas l'étudiant·e : bascule vers les exemples résolus."
+    when:
+      all:
+        - {fact: policy, op: in, value: [scaffolding, socratic, srl, constructivist, apprenticeship]}
+        - any:
+            # Same SQL error persists even after the current theory already helped
+            - all:
+                - {fact: help_turns_in_policy, op: ">=", value: 1}
+                - {fact: same_finding_streak, op: ">=", value: 2}
+                - {fact: failures_after_help, op: ">=", value: 1}
+            # Two failed attempts after receiving help from the current theory
+            - {fact: failures_after_help, op: ">=", value: 2}
+            # Learner rated the current theory's help negatively and still failed
+            - all:
+                - {fact: negative_ratings_in_policy, op: ">=", value: 1}
+                - {fact: failures_after_help, op: ">=", value: 1}
+            # Three consecutive failures without unblocking
+            - {fact: consecutive_failures, op: ">=", value: 3}
+    to: worked_examples
+
+  - id: SW2_to_direct
+    active: true
+    speak: true
     priority: 20
-    note: "Erreur de regroupement qui persiste après une aide : nommer la contrainte."
+    note: "Les exemples résolus ne suffisent pas encore : bascule vers l'enseignement explicite."
     when:
       all:
-        - {fact: last_finding_kc, op: "=", value: group_by}
-        - {fact: help_count, op: ">=", value: 1}
-    to: constraint
-  - id: R3
-    active: false
-    priority: 10
-    note: "Apprenant rapide et sûr : retirer le guidage."
-    when:
-      all:
-        - {fact: mastery, op: ">=", value: 0.8}
-        - {fact: help_count, op: "=", value: 0}
-    to: minimal
+        - {fact: policy, op: "=", value: worked_examples}
+        - any:
+            - all:
+                - {fact: help_turns_in_policy, op: ">=", value: 1}
+                - {fact: same_finding_streak, op: ">=", value: 2}
+                - {fact: failures_after_help, op: ">=", value: 1}
+            - {fact: failures_after_help, op: ">=", value: 2}
+            - all:
+                - {fact: negative_ratings_in_policy, op: ">=", value: 1}
+                - {fact: failures_after_help, op: ">=", value: 1}
+    to: direct

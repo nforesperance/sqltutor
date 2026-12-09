@@ -139,7 +139,8 @@ def _messages(t: TurnInput, feedback: str | None, previous_draft: str | None = N
     now = t.student_message or {"help_request": "[The student pressed the help button.]",
                                 "submit_failed": "[The student submitted a wrong answer.]",
                                 "submit_success": "[The student submitted a correct answer.]",
-                                "decision_point": "[The student submitted a wrong answer again.]"}.get(
+                                "decision_point": "[The student submitted a wrong answer again.]",
+                                "policy_switch": "[The previous pedagogical approach did not unblock the student; intervene now with the new approach.]"}.get(
         t.trigger, "[The student asks for help.]")
     if t.policy.params["decision_mode"] == "information":
         block = ("LEARNER STATE (for your information): " + json.dumps(t.learner_state) +

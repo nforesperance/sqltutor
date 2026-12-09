@@ -57,7 +57,9 @@ def validate(cond: dict | None, known_facts: set[str]):
 
 FACTS = {"consecutive_failures", "failures", "submissions", "help_count", "last_help_level",
          "last_finding", "last_finding_kc", "last_error_category", "mastery", "time_on_task_s",
-         "subgroup", "exercise", "unit", "kc", "difficulty", "policy", "theory", "success_rate"}
+         "subgroup", "exercise", "unit", "kc", "difficulty", "policy", "theory", "success_rate",
+         "help_turns_in_policy", "failures_in_policy", "failures_after_help",
+         "same_finding_streak", "negative_ratings_in_policy"}
 
 
 @dataclass
@@ -67,6 +69,7 @@ class Rule:
     to: str
     priority: int = 0
     active: bool = True
+    speak: bool = False
     note: str = ""
 
 

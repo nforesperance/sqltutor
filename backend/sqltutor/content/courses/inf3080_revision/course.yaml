@@ -11,7 +11,7 @@ title: {fr: "INF3080 — Révision finale (SQL)", en: "INF3080 — Final revisio
 dialect: oracle
 languages: [fr, en]
 show_expected: true
-default_policy: scaffolding
+default_policy: socratic
 bkt: {p_init: 0.3, p_learn: 0.15, p_guess: 0.2, p_slip: 0.1}
 
 # Same knowledge components as intro_sql, so policies, switching rules and the

@@ -73,8 +73,10 @@ parameter and asserts that the decision differs; a parameter with no effect fail
 `switching.yaml` holds activation rules evaluated after each wrong submission. Conditions use
 `{fact, op, value}`, `all`, `any`, `not` over these facts: `consecutive_failures`, `failures`, `submissions`,
 `help_count`, `last_help_level`, `last_finding`, `last_finding_kc`, `last_error_category`, `mastery`,
-`time_on_task_s`, `subgroup`, `exercise`, `unit`, `kc`, `difficulty`, `policy`, `theory`, `success_rate`. Unknown facts are
-rejected at start-up.
+`time_on_task_s`, `subgroup`, `exercise`, `unit`, `kc`, `difficulty`, `policy`, `theory`, `success_rate`,
+`help_turns_in_policy`, `failures_in_policy`, `failures_after_help`, `same_finding_streak`,
+`negative_ratings_in_policy`. Unknown facts are rejected at start-up. Setting `speak: true` on a rule makes the
+newly activated theory intervene immediately on that submission (`trigger: policy_switch`).
 
 The safety envelope applies to every rule: at most `max_switches_per_exercise` switches, at least
 `cooldown_submissions` submissions between two switches, and no switch to a policy with less support while the
