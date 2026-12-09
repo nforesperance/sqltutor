@@ -9,9 +9,13 @@ RUN npm run build
 
 # Stage 2: API server, serving the built client
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+ARG BUILD_SHA=docker
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
     SQLTUTOR_STATIC_DIR=/app/frontend/dist \
-    SQLTUTOR_DATABASE_URL=sqlite:////data/sqltutor.db
+    SQLTUTOR_DATABASE_URL=sqlite:////data/sqltutor.db \
+    SQLTUTOR_BUILD=${BUILD_SHA} \
+    SQLTUTOR_WORKERS=4
 WORKDIR /app
 COPY backend/pyproject.toml backend/
 COPY backend/sqltutor backend/sqltutor
@@ -21,8 +25,8 @@ RUN useradd --system --uid 10001 tutor && mkdir -p /data && chown tutor /data
 USER tutor
 VOLUME ["/data"]
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
+HEALTHCHECK --interval=15s --timeout=5s --start-period=25s \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=4)"
-# One worker on purpose: personal Oracle connections and the expected-result
-# cache live in process memory. Requests are served concurrently by the thread pool.
-CMD ["uvicorn", "sqltutor.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers"]
+# Multi-worker Uvicorn (default 4 workers) for parallel classroom load (60+ concurrent students).
+# Set SQLTUTOR_WORKERS=1 only if learners connect personal Oracle databases (SQLTUTOR_ALLOW_LEARNER_ORACLE=true).
+CMD ["sh", "-c", "exec uvicorn sqltutor.api.main:app --host 0.0.0.0 --port 8000 --workers ${SQLTUTOR_WORKERS:-4} --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 30"]

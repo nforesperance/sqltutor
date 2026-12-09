@@ -17,7 +17,10 @@ configuration at all.
 | `LLM_MAX_TOKENS`, `LLM_TIMEOUT_S`, `LLM_MAX_REGENERATIONS` | 400, 20, 2 | LLM limits |
 | `TEACHER_PASSWORD` | `change-me` | teacher console password |
 | `OPEN_ENROLLMENT` | `true` | `false`: participant codes required (study mode) |
-| `COURSE_DIR` | bundled `intro_sql` | course content directory (e.g. `sqltutor/content/courses/inf3080_revision`) |
+| `COURSE_DIR` | bundled `intro_sql` (`inf3080_revision` in Compose) | course content directory or bundled short name (`inf3080_revision`, `intro_sql`) |
+| `WORKERS` | `4` (in Docker) | Uvicorn worker processes (set `1` only if `ALLOW_LEARNER_ORACLE=true`) |
+| `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | `15`, `25` | SQLAlchemy Postgres connection pool per worker (Postgres `max_connections=250`) |
+| `THREADPOOL_TOKENS` | `100` | AnyIO worker threads per Uvicorn worker |
 | `BUILD` | git commit | build id recorded in the log when git is not available (e.g. in a container) |
 
 ## Running

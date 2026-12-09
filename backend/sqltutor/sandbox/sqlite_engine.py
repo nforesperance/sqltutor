@@ -211,9 +211,10 @@ class SQLiteEngine:
         self.max_rows = max_rows
         self.strict = strict
         self._masters: dict[str, sqlite3.Connection] = {}
-        self._lock = threading.Lock()
+        self._locks: dict[str, threading.Lock] = {}
         for ds in datasets.values():
             self._masters[ds.id] = self._build(ds)
+            self._locks[ds.id] = threading.Lock()
 
     @staticmethod
     def _build(ds: Dataset) -> sqlite3.Connection:
@@ -227,7 +228,7 @@ class SQLiteEngine:
 
     def _fresh(self, dataset_id: str) -> tuple[sqlite3.Connection, dict]:
         cx = sqlite3.connect(":memory:")
-        with self._lock:
+        with self._locks[dataset_id]:
             self._masters[dataset_id].backup(cx)
         state = _register(cx)
         cx.set_authorizer(_authorizer)

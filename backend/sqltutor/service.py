@@ -148,10 +148,25 @@ class Runtime:
             self.server_engine = eng
         self.learner_engines: dict[str, object] = {}
         self.llm = LLM(settings)
-        self.db_engine, self.Session = make_sessionmaker(settings.database_url)
+        self.db_engine, self.Session = make_sessionmaker(
+            settings.database_url, pool_size=settings.db_pool_size, max_overflow=settings.db_max_overflow
+        )
         self._expected: dict[tuple, object] = {}
         self._lock = threading.Lock()
         self.versions = {"app": __version__, "build": _build_id(settings), "content": self.content.fingerprint}
+        self._prewarm_expected()
+
+    def _prewarm_expected(self):
+        """Populate expected-result cache at startup so burst logins never hit cold cache."""
+        for ex in self.course.exercises:
+            self.expected(self.server_engine, "exercise", ex, ex.dataset)
+            for i in range(len(ex.accepted)):
+                self.expected(self.server_engine, "exercise", ex, ex.dataset, variant=i)
+        for form in self.course.assessments:
+            for it in form.items:
+                self.expected(self.server_engine, f"assessment:{form.id}", it, form.dataset)
+                for i in range(len(it.accepted)):
+                    self.expected(self.server_engine, f"assessment:{form.id}", it, form.dataset, variant=i)
 
     def _validate_references(self):
         if self.course.default_policy not in self.book.specs:
@@ -187,15 +202,17 @@ class Runtime:
         run on the same engine as the learner's query, cached per engine."""
         key = (engine.key, kind, item.id, variant)
         r = self._expected.get(key)
-        if r is None:
-            ds = dataset or getattr(item, "dataset", None)
-            sql = item.solution if variant < 0 else item.accepted[variant]
-            r = engine.run(sql, ds)
-            if not r.ok:
-                raise RuntimeError(f"reference solution of {item.id} (variant {variant}) failed on "
-                                   f"{engine.key}: {r.error_message}")
-            self._expected[key] = r
-        return r
+        if r is not None:
+            return r
+        ds = dataset or getattr(item, "dataset", None)
+        sql = item.solution if variant < 0 else item.accepted[variant]
+        res = engine.run(sql, ds)
+        if not res.ok:
+            raise RuntimeError(f"reference solution of {item.id} (variant {variant}) failed on "
+                               f"{engine.key}: {res.error_message}")
+        with self._lock:
+            self._expected[key] = res
+        return res
 
     def grade(self, engine, kind: str, item, sql: str, dataset_id: str):
         """Run and grade a query. Returns (result, comparison, correct, reads_tables, matched).
@@ -1075,12 +1092,26 @@ class Runtime:
     def overview(self, db) -> dict:
         learners = db.scalars(select(Learner).where(Learner.course_id == self.course.id)
                               .order_by(Learner.created_at)).all()
+        lids = [l.id for l in learners]
+        states_by: dict[str, list] = {lid: [] for lid in lids}
+        assess_by: dict[str, list] = {lid: [] for lid in lids}
+        arms_by: dict[str, dict] = {lid: {} for lid in lids}
+        kc_by: dict[str, dict] = {lid: {} for lid in lids}
+        if lids:
+            for s in db.scalars(select(ExerciseState).where(ExerciseState.learner_id.in_(lids))).all():
+                states_by[s.learner_id].append(s)
+            for a in db.scalars(select(AssessmentResponse).where(AssessmentResponse.learner_id.in_(lids))).all():
+                assess_by[a.learner_id].append(a)
+            for asgn in db.scalars(select(Assignment).where(Assignment.learner_id.in_(lids))).all():
+                arms_by[asgn.learner_id][asgn.experiment_id] = asgn.arm
+            for k in db.scalars(select(KCState).where(KCState.learner_id.in_(lids))).all():
+                kc_by[k.learner_id][k.kc] = k.p_mastery
         out = []
         for l in learners:
-            states = db.scalars(select(ExerciseState).where(ExerciseState.learner_id == l.id)).all()
-            pre = db.scalars(select(AssessmentResponse).where(AssessmentResponse.learner_id == l.id)).all()
-            arms = {a.experiment_id: a.arm for a in db.scalars(select(Assignment).where(
-                Assignment.learner_id == l.id)).all()}
+            states = states_by[l.id]
+            pre = assess_by[l.id]
+            have = kc_by[l.id]
+            mastery = {k.id: round(have.get(k.id, self.tracer.initial(k.id)), 3) for k in self.course.kcs}
             out.append({"id": l.id, "pseudonym": l.pseudonym, "subgroup": l.subgroup, "lang": l.lang,
                         "consent": l.consent,
                         "solved": sum(s.status == "solved" for s in states),
@@ -1088,7 +1119,7 @@ class Runtime:
                         "help_turns": sum(s.help_count for s in states),
                         "bottom_outs": sum(s.bottom_out for s in states),
                         "policies": sorted({s.policy_id for s in states if s.policy_id}),
-                        "mastery": self.mastery(db, l.id), "arms": arms,
+                        "mastery": mastery, "arms": arms_by[l.id],
                         "pre": sum(r.correct for r in pre if r.phase == "pre"),
                         "post": sum(r.correct for r in pre if r.phase == "post")})
         return {"learners": out, "kcs": [{"id": k.id, "name": tr(k.name, "fr")} for k in self.course.kcs]}

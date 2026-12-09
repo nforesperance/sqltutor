@@ -8,8 +8,8 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text,
-                        UniqueConstraint, create_engine, event)
+from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text,
+                        UniqueConstraint, create_engine, event, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 
@@ -132,7 +132,7 @@ class ChatMessage(Base):
     exercise_id: Mapped[str] = mapped_column(String(32), index=True)
     role: Mapped[str] = mapped_column(String(16))      # learner | tutor
     text: Mapped[str] = mapped_column(Text)
-    turn_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    turn_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -190,12 +190,17 @@ class Event(Base):
     exercise_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     data: Mapped[dict] = mapped_column(JSON, default=dict)
     schema_version: Mapped[int] = mapped_column(Integer, default=1)
+    __table_args__ = (
+        Index("ix_events_course_learner_ex_type", "course_id", "learner_id", "exercise_id", "type"),
+    )
 
 
-def make_engine(url: str):
-    kw = {}
+def make_engine(url: str, pool_size: int = 15, max_overflow: int = 25):
+    kw: dict = {}
     if url.startswith("sqlite"):
         kw["connect_args"] = {"check_same_thread": False, "timeout": 30}
+    else:
+        kw.update(pool_size=pool_size, max_overflow=max_overflow, pool_timeout=30, pool_recycle=1800)
     eng = create_engine(url, pool_pre_ping=True, **kw)
     if url.startswith("sqlite"):
         @event.listens_for(eng, "connect")
@@ -208,7 +213,16 @@ def make_engine(url: str):
     return eng
 
 
-def make_sessionmaker(url: str):
-    eng = make_engine(url)
-    Base.metadata.create_all(eng)
+def make_sessionmaker(url: str, pool_size: int = 15, max_overflow: int = 25):
+    eng = make_engine(url, pool_size=pool_size, max_overflow=max_overflow)
+    if url.startswith("postgresql"):
+        # Serialize schema creation across parallel Uvicorn workers starting on a fresh DB.
+        with eng.begin() as conn:
+            conn.execute(text("SELECT pg_advisory_lock(883080)"))
+            try:
+                Base.metadata.create_all(conn)
+            finally:
+                conn.execute(text("SELECT pg_advisory_unlock(883080)"))
+    else:
+        Base.metadata.create_all(eng)
     return eng, sessionmaker(eng, expire_on_commit=False)

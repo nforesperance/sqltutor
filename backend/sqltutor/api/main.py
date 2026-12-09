@@ -9,7 +9,9 @@ import hmac
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import anyio
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -28,12 +30,17 @@ def runtime() -> Runtime:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    s = get_settings()
+    limiter = anyio.to_thread.current_default_thread_limiter()
+    if limiter.total_tokens < s.threadpool_tokens:
+        limiter.total_tokens = s.threadpool_tokens
     if "rt" not in STATE:
-        STATE["rt"] = Runtime(get_settings())
+        STATE["rt"] = Runtime(s)
     yield
 
 
-app = FastAPI(title="SQL Tutor", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="SQL Tutor", version="0.2.0", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
 @app.exception_handler(NotFound)

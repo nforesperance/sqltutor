@@ -27,7 +27,12 @@ build-backend = "setuptools.build_meta"
 include = ["sqltutor*"]
 
 [tool.setuptools.package-data]
-"sqltutor" = ["content/**/*.yaml", "pedagogy/theories/*.yaml"]
+"sqltutor" = [
+  "content/**/*.yaml",
+  "content/datasets/assets/*",
+  "content/courses/**/assets/*",
+  "pedagogy/theories/*.yaml",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

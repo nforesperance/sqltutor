@@ -1,12 +1,28 @@
-# docker compose up -d                      app + Postgres, Oracle emulated on SQLite
-# docker compose --profile oracle up -d     also start Oracle Database Free (23ai)
+# Production deployment for a classroom session (60+ concurrent students, 90+ total).
 #
-# Settings come from .env (copy .env.example).
+# Quick start:
+#   cp .env.example .env            # set passwords & OpenAI key
+#   docker compose up -d --build    # starts Postgres 16 + 4-worker SQL Tutor on :8000
+#
+# Optional Oracle Database Free 23ai container:
+#   docker compose --profile oracle up -d --build
+#
+# Export study data at any time:
+#   docker compose exec app python -m sqltutor.cli export /data/export.zip
+#   docker compose cp app:/data/export.zip ./sqltutor-export.zip
 
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - max_connections=250
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - work_mem=8MB
     environment:
       POSTGRES_DB: sqltutor
       POSTGRES_USER: sqltutor
@@ -16,29 +32,43 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U sqltutor -d sqltutor"]
       interval: 5s
+      timeout: 5s
       retries: 20
 
   app:
-    build: .
+    build:
+      context: .
+      args:
+        BUILD_SHA: ${SQLTUTOR_BUILD:-docker}
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "${SQLTUTOR_PORT:-8000}:8000"
+    volumes:
+      - appdata:/data
     environment:
       SQLTUTOR_DATABASE_URL: postgresql+psycopg://sqltutor:${POSTGRES_PASSWORD}@db:5432/sqltutor
+      SQLTUTOR_COURSE_DIR: ${SQLTUTOR_COURSE_DIR:-inf3080_revision}
+      SQLTUTOR_WORKERS: ${SQLTUTOR_WORKERS:-4}
+      SQLTUTOR_DB_POOL_SIZE: ${SQLTUTOR_DB_POOL_SIZE:-15}
+      SQLTUTOR_DB_MAX_OVERFLOW: ${SQLTUTOR_DB_MAX_OVERFLOW:-25}
+      SQLTUTOR_THREADPOOL_TOKENS: ${SQLTUTOR_THREADPOOL_TOKENS:-100}
       SQLTUTOR_TEACHER_PASSWORD: ${SQLTUTOR_TEACHER_PASSWORD:?set SQLTUTOR_TEACHER_PASSWORD in .env}
       SQLTUTOR_OPEN_ENROLLMENT: ${SQLTUTOR_OPEN_ENROLLMENT:-true}
       SQLTUTOR_ENGINE: ${SQLTUTOR_ENGINE:-sqlite}
       SQLTUTOR_ORACLE_DSN: ${SQLTUTOR_ORACLE_DSN:-}
       SQLTUTOR_ORACLE_USER: ${SQLTUTOR_ORACLE_USER:-}
       SQLTUTOR_ORACLE_PASSWORD: ${SQLTUTOR_ORACLE_PASSWORD:-}
-      SQLTUTOR_ALLOW_LEARNER_ORACLE: ${SQLTUTOR_ALLOW_LEARNER_ORACLE:-true}
-      SQLTUTOR_LLM_PROVIDER: ${SQLTUTOR_LLM_PROVIDER:-none}
+      SQLTUTOR_ALLOW_LEARNER_ORACLE: ${SQLTUTOR_ALLOW_LEARNER_ORACLE:-false}
+      SQLTUTOR_LLM_PROVIDER: ${SQLTUTOR_LLM_PROVIDER:-openai}
       SQLTUTOR_LLM_BASE_URL: ${SQLTUTOR_LLM_BASE_URL:-}
       SQLTUTOR_LLM_API_KEY: ${SQLTUTOR_LLM_API_KEY:-}
       SQLTUTOR_LLM_MODEL: ${SQLTUTOR_LLM_MODEL:-gpt-4.1-mini}
+      SQLTUTOR_LLM_MAX_TOKENS: ${SQLTUTOR_LLM_MAX_TOKENS:-400}
+      SQLTUTOR_LLM_TIMEOUT_S: ${SQLTUTOR_LLM_TIMEOUT_S:-20}
+      SQLTUTOR_LLM_MAX_REGENERATIONS: ${SQLTUTOR_LLM_MAX_REGENERATIONS:-2}
 
   oracle:
     profiles: ["oracle"]
@@ -59,4 +89,5 @@ services:
 
 volumes:
   pgdata:
+  appdata:
   oradata:

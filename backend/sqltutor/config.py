@@ -9,6 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -53,8 +54,22 @@ class Settings(BaseSettings):
     # by the Docker build). Empty: read from git at startup when available.
     build: str = ""
 
+    # Concurrency & DB pool (per Uvicorn worker; tuned for 60+ concurrent learners)
+    db_pool_size: int = 15
+    db_max_overflow: int = 25
+    threadpool_tokens: int = 100
+
     # Serve the built frontend from this directory if it exists
     static_dir: Path = PACKAGE_DIR.parent.parent / "frontend" / "dist"
+
+    @model_validator(mode="after")
+    def _resolve_course_dir(self):
+        """Allow short bundled course names (e.g. 'inf3080_revision') in SQLTUTOR_COURSE_DIR."""
+        if not self.course_dir.exists():
+            bundled = PACKAGE_DIR / "content" / "courses" / self.course_dir
+            if bundled.is_dir():
+                self.course_dir = bundled
+        return self
 
 
 @lru_cache

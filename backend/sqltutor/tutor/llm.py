@@ -32,9 +32,15 @@ class LLM:
         self.enabled = settings.llm_provider not in ("", "none")
         self._client = None
         if self.enabled:
+            import httpx
             from openai import OpenAI
+            http_client = httpx.Client(
+                timeout=settings.llm_timeout_s,
+                limits=httpx.Limits(max_connections=100, max_keepalive_connections=40),
+            )
             self._client = OpenAI(api_key=settings.llm_api_key or "none",
                                   base_url=settings.llm_base_url or None,
+                                  http_client=http_client,
                                   timeout=settings.llm_timeout_s, max_retries=2)
 
     def chat(self, system: str, messages: list[dict]) -> LLMReply:
