@@ -2,9 +2,10 @@ import type { Lang } from "./api";
 
 const S = {
   fr: {
-    appTitle: "Tuteur SQL", join: "Commencer", pseudonym: "Pseudonyme", code: "Code de participation",
+    appTitle: "Tuteur SQL", join: "Commencer", pseudonym: "Pseudonyme", code: "Code étudiant (ou code de participation)",
+    codePlaceholder: "ex. ABCD12345678",
     orCode: "ou", consent: "J'accepte que mes réponses soient enregistrées, de façon pseudonyme, à des fins de recherche.",
-    joinHint: "N'utilise pas ton vrai nom : un pseudonyme suffit.",
+    joinHint: "Entre ton code étudiant ou un pseudonyme : tu pourras reprendre ta séance avec le même identifiant.",
     run: "Exécuter", submit: "Soumettre", help: "Aide", skip: "Passer", send: "Envoyer",
     yourResult: "Ton résultat", expected: "Résultat attendu", schema: "Schéma", tutor: "Tuteur",
     chatPlaceholder: "Pose une question au tuteur…", tutorIntroTitle: "Une difficulté ? Pose ta question au tuteur.", tutorIntroBody: "Le tuteur voit l'énoncé, le schéma des tables et ta dernière requête. Il t'aide à avancer par toi-même, sans te donner la solution. Tu peux lui écrire à tout moment, même si tu ne sais pas encore par où commencer.", chatPlaceholderIntro: "Par exemple : je ne sais pas comment relier les deux tables…", tutorIntroFoot: "Le bouton Aide, sous l'éditeur, donne aussi un indice sans que tu aies à écrire.", sugStart: "Par où commencer ?", sugTables: "Quelles tables dois-je utiliser ?", sugPrompt: "Je ne comprends pas bien l'énoncé.", sugWrong: "Pourquoi ma requête est-elle fausse ?", askTutorAbout: "Demander au tuteur", noResult: "Exécute ta requête pour voir le résultat.",
@@ -30,9 +31,10 @@ const S = {
     reason_wrong: "incorrect", reason_off_topic: "hors sujet", source: "Source", references: "référence",
   },
   en: {
-    appTitle: "SQL Tutor", join: "Start", pseudonym: "Pseudonym", code: "Participant code",
+    appTitle: "SQL Tutor", join: "Start", pseudonym: "Pseudonym", code: "Student code (or participant code)",
+    codePlaceholder: "e.g. ABCD12345678",
     orCode: "or", consent: "I agree that my answers are recorded, pseudonymously, for research purposes.",
-    joinHint: "Do not use your real name: a pseudonym is enough.",
+    joinHint: "Enter your student code or a pseudonym: you can resume your session with the same identifier.",
     run: "Run", submit: "Submit", help: "Help", skip: "Skip", send: "Send",
     yourResult: "Your result", expected: "Expected result", schema: "Schema", tutor: "Tutor",
     chatPlaceholder: "Ask the tutor a question…", tutorIntroTitle: "Stuck? Ask the tutor.", tutorIntroBody: "The tutor sees the exercise, the table schema and your last query. It helps you make progress on your own, without giving you the solution. You can write to it at any time, even if you do not know where to start yet.", chatPlaceholderIntro: "For example: I don't know how to link the two tables…", tutorIntroFoot: "The Help button, under the editor, also gives a hint without you having to write.", sugStart: "Where do I start?", sugTables: "Which tables should I use?", sugPrompt: "I don't really understand the question.", sugWrong: "Why is my query wrong?", askTutorAbout: "Ask the tutor", noResult: "Run your query to see the result.",

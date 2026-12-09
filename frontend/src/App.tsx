@@ -36,14 +36,14 @@ function Join({ onJoined }: { onJoined: () => void }) {
             <option value="fr">Français</option><option value="en">English</option>
           </select>
         </div>
+        <label>{t(lang, "code")}
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={t(lang, "codePlaceholder")} maxLength={32} autoFocus />
+        </label>
+        <div className="muted small" style={{ textAlign: "center" }}>— {t(lang, "orCode")} —</div>
         <label>{t(lang, "pseudonym")}
-          <input value={pseudonym} onChange={(e) => setPseudonym(e.target.value)} maxLength={64} autoFocus />
+          <input value={pseudonym} onChange={(e) => setPseudonym(e.target.value)} maxLength={64} />
         </label>
         <span className="muted small">{t(lang, "joinHint")}</span>
-        <div className="muted small" style={{ textAlign: "center" }}>— {t(lang, "orCode")} —</div>
-        <label>{t(lang, "code")}
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABCD-EFGH" maxLength={16} />
-        </label>
         {!studyConsent && <label className="check">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <span>{t(lang, "consent")}</span>

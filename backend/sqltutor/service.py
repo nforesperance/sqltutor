@@ -302,16 +302,21 @@ class Runtime:
     def enroll(self, db, pseudonym: str | None, code: str | None, lang: str, consent: bool):
         subgroup = ""
         pc = None
-        if code:
-            pc = db.get(ParticipantCode, _hash(code.strip().upper()))
-            if pc is None:
+        clean_code = (code or "").strip().upper()
+        if clean_code:
+            pc = db.get(ParticipantCode, _hash(clean_code))
+            if pc is not None:
+                if pc.used_by:
+                    learner = db.get(Learner, pc.used_by)
+                    self.log(db, "LOGIN", learner.id, versions=self.versions)
+                    return learner, self.issue_token(db, "learner", learner.id)
+                subgroup = pc.subgroup
+                pseudonym = pseudonym or pc.label or clean_code
+            elif self.s.open_enrollment:
+                # Allow students to sign in directly with their own student code (no pre-generation needed).
+                pseudonym = pseudonym or clean_code
+            else:
                 raise Forbidden("unknown participant code")
-            if pc.used_by:
-                learner = db.get(Learner, pc.used_by)
-                self.log(db, "LOGIN", learner.id, versions=self.versions)
-                return learner, self.issue_token(db, "learner", learner.id)
-            subgroup = pc.subgroup
-            pseudonym = pseudonym or pc.label or code.strip().upper()
         elif not self.s.open_enrollment:
             raise Forbidden("a participant code is required")
         pseudonym = (pseudonym or "").strip()[:64]
@@ -326,7 +331,7 @@ class Runtime:
             db.add(learner)
             db.flush()
             self.log(db, "ENROLL", learner.id, subgroup=subgroup, lang=learner.lang, consent=consent,
-                     via_code=bool(code), versions=self.versions)
+                     via_code=bool(clean_code), versions=self.versions)
         else:
             self.log(db, "LOGIN", learner.id, versions=self.versions)
         if pc is not None:

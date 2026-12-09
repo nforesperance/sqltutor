@@ -84,7 +84,7 @@ def current_teacher(authorization: str | None = Header(None), db=Depends(get_db)
 # ------------------------------------------------------------------ schemas
 class JoinIn(BaseModel):
     pseudonym: str | None = Field(None, max_length=64)
-    code: str | None = Field(None, max_length=16)
+    code: str | None = Field(None, max_length=32)
     lang: str = "fr"
     consent: bool = False
 

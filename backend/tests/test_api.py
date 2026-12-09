@@ -100,11 +100,21 @@ def test_teacher_bounds_suspend_help(client):
 def test_participant_codes(tmp_path):
     with client_for(make_settings(tmp_path, open_enrollment=False)) as c:
         assert c.post("/api/join", json={"pseudonym": "x"}).status_code == 403
+        assert c.post("/api/join", json={"code": "TREJ18088001"}).status_code == 403
         codes = c.post("/api/teacher/codes", headers=teacher(c), json={"n": 2, "subgroup": "g1"}).json()["codes"]
         H = join(c, name=None, code=codes[0])
         assert c.get("/api/course", headers=H).status_code == 200
         H2 = join(c, name=None, code=codes[0])           # same code logs back into the same learner
         assert c.get("/api/course", headers=H2).json()["learner"] == c.get("/api/course", headers=H).json()["learner"]
+
+
+def test_student_own_code_without_pregeneration(client):
+    H1 = join(client, name=None, code="TREJ18088001")
+    u1 = client.get("/api/course", headers=H1).json()["learner"]
+    assert u1["pseudonym"] == "TREJ18088001"
+    H2 = join(client, name=None, code="  trej18088001 ")   # case/whitespace-insensitive resume
+    u2 = client.get("/api/course", headers=H2).json()["learner"]
+    assert u2 == u1
 
 
 def test_assessment_flow(client):
